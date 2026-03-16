@@ -1,0 +1,311 @@
+version: '3.8'
+
+services:
+  # -----------------------------------------------------------------------------
+  # Java Backend Infrastructure (Eureka, Config, Gateway)
+  # -----------------------------------------------------------------------------
+  backend-eureka-server:
+    build:
+      context: ./backend-java-service
+      dockerfile: backend-eureka-server/Dockerfile
+    container_name: backend-eureka-server
+    ports:
+      - "8761:8761"
+    environment:
+      - JAVA_OPTS=-Xmx256m -Xms128m
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8761/actuator/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  backend-config-server:
+    build:
+      context: ./backend-java-service
+      dockerfile: backend-config-server/Dockerfile
+    container_name: backend-config-server
+    ports:
+      - "8888:8888"
+    environment:
+      - JAVA_OPTS=-Xmx256m -Xms128m
+      - SPRING_PROFILES_ACTIVE=native,dev
+      - SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS=file:/app/config-repo
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://admin:admin123@backend-eureka-server:8761/eureka/
+    depends_on:
+      backend-eureka-server:
+        condition: service_healthy
+
+  backend-gateway:
+    build:
+      context: ./backend-java-service
+      dockerfile: backend-gateway/Dockerfile
+    container_name: backend-gateway
+    ports:
+      - "9999:9999"
+    environment:
+      - JAVA_OPTS=-Xmx512m -Xms256m
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://backend-config-server:8888
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://admin:admin123@backend-eureka-server:8761/eureka/
+      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
+      # Override Python service URLs for Docker networking
+      - AI_AGENT_SERVICE_URL=http://backend-ai-agent-service:8000
+      - CUSTOMER_SUPPORT_SERVICE_URL=http://backend-customer-support-service:8002
+      - CUSTOMER_SUPPORT_WS_URL=ws://backend-customer-support-service:8002
+    depends_on:
+      backend-config-server:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # -----------------------------------------------------------------------------
+  # Java Microservices (Business Logic)
+  # -----------------------------------------------------------------------------
+  backend-user-service:
+    build:
+      context: ./backend-java-service
+      dockerfile: backend-user-service/Dockerfile
+    container_name: backend-user-service
+    ports:
+      - "8083:8083"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://backend-config-server:8888
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://admin:admin123@backend-eureka-server:8761/eureka/
+      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
+      # Override DB/Redis to point to Host
+      - SPRING_DATASOURCE_URL=jdbc:mysql://${INFRA_HOST}:${MYSQL_PORT}/fund_market?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=${MYSQL_USER:-root}
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - SPRING_DATA_REDIS_HOST=${INFRA_HOST}
+      - SPRING_DATA_REDIS_PORT=${REDIS_PORT}
+    depends_on:
+      backend-config-server:
+        condition: service_healthy
+      backend-eureka-server:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  backend-product-service:
+    build:
+      context: ./backend-java-service
+      dockerfile: backend-product-service/Dockerfile
+    container_name: backend-product-service
+    ports:
+      - "8085:8085"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://backend-config-server:8888
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://admin:admin123@backend-eureka-server:8761/eureka/
+      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
+      - SPRING_DATASOURCE_URL=jdbc:mysql://${INFRA_HOST}:${MYSQL_PORT}/fund_market?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=${MYSQL_USER:-root}
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - SPRING_DATA_REDIS_HOST=${INFRA_HOST}
+      - SPRING_DATA_REDIS_PORT=${REDIS_PORT}
+    depends_on:
+      backend-config-server:
+        condition: service_healthy
+      backend-eureka-server:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  backend-order-service:
+    build:
+      context: ./backend-java-service
+      dockerfile: backend-order-service/Dockerfile
+    container_name: backend-order-service
+    ports:
+      - "8084:8084"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://backend-config-server:8888
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://admin:admin123@backend-eureka-server:8761/eureka/
+      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
+      - SPRING_DATASOURCE_URL=jdbc:mysql://${INFRA_HOST}:${MYSQL_PORT}/fund_market?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=${MYSQL_USER:-root}
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BROKER}
+    depends_on:
+      backend-config-server:
+        condition: service_healthy
+      backend-eureka-server:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  backend-asset-service:
+    build:
+      context: ./backend-java-service
+      dockerfile: backend-asset-service/Dockerfile
+    container_name: backend-asset-service
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://backend-config-server:8888
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://admin:admin123@backend-eureka-server:8761/eureka/
+      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
+      - SPRING_DATASOURCE_URL=jdbc:mysql://${INFRA_HOST}:${MYSQL_PORT}/fund_market?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=${MYSQL_USER:-root}
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BROKER}
+    depends_on:
+      backend-config-server:
+        condition: service_healthy
+      backend-eureka-server:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  backend-task-service:
+    build:
+      context: ./backend-java-service
+      dockerfile: backend-task-service/Dockerfile
+    container_name: backend-task-service
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://backend-config-server:8888
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://admin:admin123@backend-eureka-server:8761/eureka/
+      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
+      - SPRING_DATASOURCE_URL=jdbc:mysql://${INFRA_HOST}:${MYSQL_PORT}/fund_market?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=${MYSQL_USER:-root}
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BROKER}
+    depends_on:
+      backend-config-server:
+        condition: service_healthy
+      backend-eureka-server:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  backend-admin-service:
+    build:
+      context: ./backend-java-service
+      dockerfile: backend-admin-service/Dockerfile
+    container_name: backend-admin-service
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://backend-config-server:8888
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://admin:admin123@backend-eureka-server:8761/eureka/
+      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
+      - SPRING_DATASOURCE_URL=jdbc:mysql://${INFRA_HOST}:${MYSQL_PORT}/fund_market?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=${MYSQL_USER:-root}
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD}
+    depends_on:
+      backend-config-server:
+        condition: service_healthy
+      backend-eureka-server:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  backend-mcp-service:
+    build:
+      context: ./backend-java-service
+      dockerfile: backend-mcp-service/Dockerfile
+    container_name: backend-mcp-service
+    ports:
+      - "8089:8089"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://backend-config-server:8888
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://admin:admin123@backend-eureka-server:8761/eureka/
+      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8089/actuator/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      backend-config-server:
+        condition: service_healthy
+      backend-eureka-server:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # -----------------------------------------------------------------------------
+  # Python Services (AI Agent & Customer Support)
+  # -----------------------------------------------------------------------------
+  backend-ai-agent-service:
+    build:
+      context: ./backend-ai-agent-service
+      dockerfile: Dockerfile
+    container_name: backend-ai-agent-service
+    ports:
+      - "8000:8000"
+    environment:
+      # Use host.docker.internal for external DBs
+      - POSTGRES_DB_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${INFRA_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      - QDRANT_URL=${QDRANT_HOST}
+      - QDRANT_PORT=${QDRANT_PORT}
+      - QDRANT_COLLECTION_NAME=${QDRANT_COLLECTION_NAME}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL}
+      - OLLAMA_MODEL_NAME=${OLLAMA_MODEL_NAME}
+      - OLLAMA_EMBEDDING_MODEL_NAME=${OLLAMA_EMBEDDING_MODEL_NAME}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - GEMINI_MODEL_NAME=${GEMINI_MODEL_NAME}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL}
+      - OPENAI_MODEL_NAME=${OPENAI_MODEL_NAME}
+      - LLM_PROVIDER=${LLM_PROVIDER}
+      - LLM_TEMPERATURE=${LLM_TEMPERATURE}
+      - LANGCHAIN_TRACING_V2=${LANGCHAIN_TRACING_V2}
+      - LANGCHAIN_API_KEY=${LANGCHAIN_API_KEY}
+      - LANGCHAIN_PROJECT=${LANGCHAIN_PROJECT}
+      # Docker internal service URLs
+      - MCP_SERVER_URL=http://backend-mcp-service:8089
+      - KAFKA_BROKER_URL=${KAFKA_BROKER}
+    restart: on-failure
+    depends_on:
+      backend-mcp-service:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  backend-customer-support-service:
+    build:
+      context: ./backend-customer-support-service
+      dockerfile: Dockerfile
+    container_name: backend-customer-support-service
+    ports:
+      - "8002:8002"
+    environment:
+      - DB_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${INFRA_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      - KAFKA_BROKER=${KAFKA_BROKER}
+      - KAFKA_TOPIC_HANDOFF=${KAFKA_TOPIC_HANDOFF}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_ALGORITHM=${JWT_ALGORITHM}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # -----------------------------------------------------------------------------
+  # Frontends
+  # -----------------------------------------------------------------------------
+  frontend-admin:
+    build:
+      context: ./frontend-admin
+      dockerfile: Dockerfile
+    container_name: frontend-admin
+    ports:
+      - "80:80"
+    depends_on:
+      - backend-gateway
+
+  frontend-client:
+    build:
+      context: ./frontend-client
+      dockerfile: Dockerfile
+    container_name: frontend-client
+    ports:
+      - "81:80"
+    depends_on:
+      - backend-gateway

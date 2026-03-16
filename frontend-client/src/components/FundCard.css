@@ -1,0 +1,56 @@
+.fund-card {
+    background: var(--color-surface);
+    border-radius: 12px;
+    margin-bottom: 12px;
+    border: 1px solid var(--color-border);
+    transition: transform 0.1s active;
+}
+
+.fund-card:active {
+    transform: scale(0.98);
+    background: var(--color-surface-variant);
+}
+
+.fund-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+}
+
+.fund-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    margin-bottom: 4px;
+}
+
+.fund-code {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.fund-growth {
+    font-size: 18px;
+    font-weight: 700;
+    font-family: 'Roboto Mono', monospace;
+}
+
+.fund-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.fund-nav .label {
+    font-size: 12px;
+    color: var(--color-text-tertiary);
+    margin-right: 6px;
+}
+
+.fund-nav .value {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+    font-family: 'Roboto Mono', monospace;
+}

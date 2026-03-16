@@ -1,0 +1,25 @@
+.markets-page {
+    display: flex;
+    flex-direction: column;
+    /* 
+       Viewport height 
+       - 46px (NavBar) 
+       - 50px (BottomBar) 
+       - 24px (MainLayout padding top+bottom) 
+    */
+    height: calc(100vh - 46px - 50px - 24px);
+}
+
+.markets-page .sticky-header {
+    flex-shrink: 0;
+    background: var(--color-background);
+    z-index: 10;
+    padding-bottom: 8px;
+}
+
+.markets-page .fund-list {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+}

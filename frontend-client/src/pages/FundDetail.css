@@ -1,0 +1,86 @@
+.fund-detail-page {
+    padding-bottom: 80px;
+}
+
+.fund-header {
+    padding: 20px;
+    background: var(--color-surface);
+}
+
+.fund-title {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.fund-price-row {
+    display: flex;
+    align-items: baseline;
+    margin-top: 16px;
+}
+
+.fund-price {
+    font-size: 32px;
+    font-weight: 700;
+    font-family: 'Roboto Mono', monospace;
+    margin-right: 12px;
+}
+
+.fund-change {
+    font-size: 18px;
+    font-weight: 500;
+}
+
+.chart-section {
+    margin-top: 12px;
+    background: var(--color-surface);
+    padding: 20px 0;
+}
+
+.period-selector {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 16px;
+}
+
+.period-item {
+    padding: 4px 12px;
+    margin: 0 4px;
+    border-radius: 16px;
+    font-size: 14px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.period-item.active {
+    background: var(--color-surface-variant);
+    color: var(--color-primary);
+    font-weight: 500;
+}
+
+.fund-info-section {
+    margin-top: 12px;
+    background: var(--color-surface);
+    padding: 20px;
+}
+
+.info-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+}
+
+.action-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--color-surface);
+    padding: 12px 20px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    display: flex;
+    border-top: 1px solid var(--color-border);
+    z-index: 100;
+}

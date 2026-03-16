@@ -1,0 +1,35 @@
+.login-page {
+    padding: 40px 20px;
+    min-height: 100vh;
+    background: var(--color-background);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.login-header {
+    margin-bottom: 40px;
+    text-align: center;
+}
+
+.login-header h1 {
+    font-size: 32px;
+    color: var(--color-primary);
+    margin-bottom: 8px;
+}
+
+.login-header p {
+    color: var(--color-text-secondary);
+}
+
+.login-footer {
+    margin-top: 20px;
+    text-align: center;
+    color: var(--color-text-secondary);
+}
+
+.login-footer span {
+    color: var(--color-primary);
+    cursor: pointer;
+    font-weight: 500;
+}

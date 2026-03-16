@@ -1,0 +1,38 @@
+.asset-dashboard {
+    padding: 20px;
+    background: var(--color-surface);
+    margin-bottom: 12px;
+    text-align: center;
+}
+
+.asset-dashboard .label {
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+.asset-dashboard .total-equity {
+    font-size: 36px;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    font-family: 'Roboto Mono', monospace;
+    margin-bottom: 8px;
+}
+
+.asset-dashboard .total-pl {
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.chart-card {
+    background: var(--color-surface);
+    border: none;
+    margin-bottom: 12px;
+}
+
+.holdings-list h3 {
+    padding: 0 12px;
+    margin-bottom: 8px;
+    font-size: 16px;
+    color: var(--color-text-secondary);
+}

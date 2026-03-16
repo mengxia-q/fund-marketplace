@@ -1,0 +1,38 @@
+.profile-header {
+    display: flex;
+    align-items: center;
+    padding: 24px 20px;
+    background: var(--color-surface);
+    margin-bottom: 12px;
+}
+
+.profile-info {
+    margin-left: 16px;
+}
+
+.profile-name {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    margin-bottom: 4px;
+}
+
+.profile-email {
+    font-size: 14px;
+    color: var(--color-text-secondary);
+    margin-bottom: 4px;
+}
+
+.profile-risk {
+    font-size: 12px;
+    color: var(--color-primary);
+    background: rgba(212, 175, 55, 0.1);
+    padding: 2px 8px;
+    border-radius: 4px;
+    display: inline-block;
+}
+
+.logout-section {
+    padding: 20px;
+    margin-top: 20px;
+}

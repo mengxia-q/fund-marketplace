@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.mm.fund.asset.mapper.UserAssetMapper">
+
+    <select id="findByUserIdAndFundCode" resultType="com.mm.fund.common.entity.UserAsset">
+        SELECT * FROM user_asset WHERE user_id = #{userId} AND fund_code = #{fundCode}
+    </select>
+
+    <select id="findByUserId" resultType="com.mm.fund.common.entity.UserAsset">
+        SELECT * FROM user_asset WHERE user_id = #{userId}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO user_asset (user_id, fund_code, total_shares, average_cost, total_cost, create_time, update_time)
+        VALUES (#{userId}, #{fundCode}, #{totalShares}, #{averageCost}, #{totalCost}, NOW(), NOW())
+    </insert>
+
+    <update id="update">
+        UPDATE user_asset
+        SET
+            total_shares = #{totalShares},
+            average_cost = #{averageCost},
+            total_cost = #{totalCost},
+            current_value = #{currentValue},
+            total_profit_loss = #{totalProfitLoss},
+            profit_loss_percentage = #{profitLossPercentage},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="findAll" resultType="com.mm.fund.common.entity.UserAsset">
+        SELECT * FROM user_asset
+    </select>
+
+    <select id="findAssetsByPartition" resultType="com.mm.fund.common.entity.UserAsset">
+        SELECT * FROM user_asset WHERE id BETWEEN #{minId} AND #{maxId}
+    </select>
+
+    <select id="findMinId" resultType="java.lang.Long">
+        SELECT MIN(id) FROM user_asset
+    </select>
+
+    <select id="findMaxId" resultType="java.lang.Long">
+        SELECT MAX(id) FROM user_asset
+    </select>
+
+</mapper>

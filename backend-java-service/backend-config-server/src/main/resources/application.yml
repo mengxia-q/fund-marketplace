@@ -1,0 +1,33 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: backend-config-server
+  profiles:
+    active: native
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+  cloud:
+    config:
+      server:
+        native:
+          search-locations:
+              - file:${user.dir}/config-repo
+              - file:${user.dir}/../config-repo
+              - file:${user.dir}/backend-java-service/config-repo
+        bootstrap: true
+        # git:                                                                                                                                                           │
+        #   uri: file://${user.dir}/../config-repo
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    hostname: localhost  # Use localhost
+    prefer-ip-address: false  # Do not use IP address
+    instance-id: ${spring.application.name}:${server.port}  # Instance ID format

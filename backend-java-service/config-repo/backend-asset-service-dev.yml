@@ -1,0 +1,5 @@
+# Backend asset service specific configuration
+spring:
+  batch:
+    job:
+      enabled: false

@@ -1,0 +1,20 @@
+server:
+  port: 8085
+spring:
+  application:
+    name: backend-product-service
+  profiles:
+    active: dev
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    hostname: localhost  # Use localhost
+    prefer-ip-address: false  # Do not use IP address
+    instance-id: ${spring.application.name}:${server.port}  # Instance ID format

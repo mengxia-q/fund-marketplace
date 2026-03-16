@@ -1,0 +1,55 @@
+:root {
+  /* Color Palette - Dark Professional */
+  --color-background: #121212;
+  --color-surface: #1e1e1e;
+  --color-surface-variant: #2c2c2c;
+
+  --color-primary: #d4af37;
+  /* Gold */
+  --color-primary-variant: #b4941f;
+
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #a0a0a0;
+  --color-text-tertiary: #666666;
+
+  --color-success: #00c853;
+  /* Green for up */
+  --color-danger: #ff3d00;
+  /* Red for down */
+  --color-warning: #ffab00;
+  --color-info: #2196f3;
+
+  --color-border: #333333;
+
+  /* Tags */
+  --tag-index-bg: rgba(33, 150, 243, 0.2);
+  --tag-index-text: #64b5f6;
+
+  --tag-equity-bg: rgba(156, 39, 176, 0.2);
+  --tag-equity-text: #ba68c8;
+
+  --tag-hybrid-bg: rgba(255, 152, 0, 0.2);
+  --tag-hybrid-text: #ffb74d;
+
+  --tag-bond-bg: rgba(76, 175, 80, 0.2);
+  --tag-bond-text: #81c784;
+}
+
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-text-primary);
+  margin: 0;
+  font-family: 'Roboto', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Ant Design Mobile Overrides */
+:root {
+  --adm-color-background: var(--color-background);
+  --adm-color-box: var(--color-surface);
+  --adm-color-text: var(--color-text-primary);
+  --adm-color-text-secondary: var(--color-text-secondary);
+  --adm-color-border: var(--color-border);
+  --adm-color-primary: var(--color-primary);
+}

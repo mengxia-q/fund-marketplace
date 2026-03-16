@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mm.fund.admin.mapper.ScheduledTaskMapper">
+
+    <select id="findById" resultType="com.mm.fund.common.entity.ScheduledTask">
+        SELECT * FROM scheduled_task WHERE id = #{id}
+    </select>
+
+    <select id="findAll" resultType="com.mm.fund.common.entity.ScheduledTask">
+        SELECT * FROM scheduled_task ORDER BY create_time DESC
+    </select>
+
+    <insert id="insert" parameterType="com.mm.fund.common.entity.ScheduledTask" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO scheduled_task (job_name, job_group, cron_expression, kafka_topic, kafka_message, status, create_time, update_time)
+        VALUES (#{jobName}, #{jobGroup}, #{cronExpression}, #{kafkaTopic}, #{kafkaMessage}, #{status}, NOW(), NOW())
+    </insert>
+
+    <update id="update" parameterType="com.mm.fund.common.entity.ScheduledTask">
+        UPDATE scheduled_task
+        <set>
+            <if test="jobName != null">job_name = #{jobName},</if>
+            <if test="jobGroup != null">job_group = #{jobGroup},</if>
+            <if test="cronExpression != null">cron_expression = #{cronExpression},</if>
+            <if test="kafkaTopic != null">kafka_topic = #{kafkaTopic},</if>
+            <if test="kafkaMessage != null">kafka_message = #{kafkaMessage},</if>
+            <if test="status != null">status = #{status},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM scheduled_task WHERE id = #{id}
+    </delete>
+
+</mapper>

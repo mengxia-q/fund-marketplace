@@ -1,0 +1,49 @@
+# Environment variables
+.env
+
+# OS generated files
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Logs
+logs/
+*.log
+
+# IDE
+.idea/
+.vscode/
+.gemini/
+.qwen/
+*.iml
+
+# Build artifacts
+target/
+dist/
+build/
+node_modules/
+__pycache__/
+*.class
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.eslintcache
+coverage/
+.temp/
+.DS_Store
+*.db
+*.sqlite3
+
+# Docker
+.docker/
+
+# Key files
+*.jks
+*.p12
+*.key
+*.pem
+
+# Documentation archives
+old-plan/

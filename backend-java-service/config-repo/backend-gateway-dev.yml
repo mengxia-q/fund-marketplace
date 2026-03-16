@@ -1,0 +1,73 @@
+# Backend gateway specific configuration
+spring:
+  main:
+    web-application-type: reactive
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        - id: backend-user-service
+          uri: lb://BACKEND-USER-SERVICE
+          predicates:
+            - Path=/user/**, /public/user/**
+        - id: backend-product-service
+          uri: lb://BACKEND-PRODUCT-SERVICE
+          predicates:
+            - Path=/product/**, /admin/product/**, /public/product/**
+        - id: backend-order-service
+          uri: lb://BACKEND-ORDER-SERVICE
+          predicates:
+            - Path=/order/**, /admin/order/**, /public/order/**
+        - id: backend-asset-service
+          uri: lb://BACKEND-ASSET-SERVICE
+          predicates:
+            - Path=/asset/**, /public/asset/**
+        - id: backend-admin-service
+          uri: lb://BACKEND-ADMIN-SERVICE
+          predicates:
+            - Path=/admin/**
+        - id: backend-ai-agent-service
+          uri: ${AI_AGENT_SERVICE_URL:http://localhost:8000}
+          predicates:
+            - Path=/api/v1/**
+        - id: backend-customer-support-service
+          uri: ${CUSTOMER_SUPPORT_SERVICE_URL:http://localhost:8002}
+          predicates:
+            - Path=/api/support/**
+        - id: backend-customer-support-service-ws
+          uri: ${CUSTOMER_SUPPORT_WS_URL:ws://localhost:8002}
+          predicates:
+            - Path=/ws/support/**
+      # Enable request/response logging
+      httpclient:
+        wiretap: true
+      filter:
+        add-request-header:
+          - name: X-Request-Start-Time
+            value: "'${time}'"
+      # Global CORS configuration
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: ["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "http://192.168.12.166", "http://192.168.12.166:81", "https://*.yourdomain.com"]
+            allowedMethods: [GET, POST, PUT, DELETE, OPTIONS, HEAD]
+            allowedHeaders: ["*"]
+            allowCredentials: true
+            maxAge: 3600
+#logging:
+  #level:
+    # Gateway core logs
+#    org.springframework.cloud.gateway: DEBUG
+#    org.springframework.cloud.gateway.handler.RoutePredicateHandlerMapping: DEBUG  # Route matching logs
+#    org.springframework.cloud.gateway.route.RouteDefinitionRouteLocator: DEBUG
+#    org.springframework.cloud.gateway.handler.FilteringWebHandler: DEBUG
+#    # Load balancer logs
+    #    org.springframework.cloud.loadbalancer: DEBUG
+    # HTTP client logs
+    #    reactor.netty.http.client: DEBUG
+    #    org.springframework.web.reactive.function.client: DEBUG
+    # Security logs
+#    org.springframework.security: DEBUG
