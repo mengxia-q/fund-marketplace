@@ -11,6 +11,10 @@
 
 </div>
 
+## 🏗️ System Architecture
+
+![System-Architecture-Diagram](System-Architecture-Diagram.png)
+
 ## 📋 Project Overview
 
 Fund Marketplace is a distributed financial trading platform built on microservices architecture. It combines a robust **Java Spring Cloud** backend for core trading business with a **Python AI Agent** service for intelligent user interaction.
@@ -46,9 +50,6 @@ The platform provides features such as:
 
 </div>
 
-## 🏗️ System Architecture
-
-![System-Architecture-Diagram](System-Architecture-Diagram.png)
 
 ### Key Components
 
