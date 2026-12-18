@@ -1,25 +1,137 @@
-.markets-page {
-    display: flex;
-    flex-direction: column;
-    /* 
-       Viewport height 
-       - 46px (NavBar) 
-       - 50px (BottomBar) 
-       - 24px (MainLayout padding top+bottom) 
-    */
-    height: calc(100vh - 46px - 50px - 24px);
+.markets-hero {
+  background:
+    radial-gradient(900px 300px at 85% -40%, rgba(176, 141, 87, 0.28), transparent 60%),
+    linear-gradient(135deg, #0b2545 0%, #13315c 70%, #1a3f6f 100%);
+  color: #fff;
 }
 
-.markets-page .sticky-header {
-    flex-shrink: 0;
-    background: var(--color-background);
-    z-index: 10;
-    padding-bottom: 8px;
+.markets-hero-inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 44px 24px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
 }
 
-.markets-page .fund-list {
-    flex: 1;
-    overflow-y: auto;
-    overflow-x: hidden;
-    -webkit-overflow-scrolling: touch;
+.eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #d9bf8c;
 }
+
+.hero-copy h1 {
+  margin: 10px 0 12px;
+  font-size: 34px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.hero-copy p { margin: 0; max-width: 520px; color: rgba(255, 255, 255, 0.78); font-size: 15px; line-height: 1.6; }
+
+.hero-actions { display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+.hero-actions .ant-btn-primary { background: #fff; color: var(--navy); box-shadow: none; }
+.hero-actions .ant-btn-primary:hover { background: #eef2f7 !important; color: var(--navy) !important; }
+/* antd's ghost button turns navy on hover and press, which disappears on the navy hero. */
+.hero-actions .ant-btn-background-ghost,
+.hero-actions .ant-btn-background-ghost:hover,
+.hero-actions .ant-btn-background-ghost:active,
+.hero-actions .ant-btn-background-ghost:focus-visible { color: #fff !important; border-color: rgba(255, 255, 255, 0.7) !important; }
+.hero-actions .ant-btn-background-ghost:hover { background: rgba(255, 255, 255, 0.12) !important; border-color: #fff !important; }
+.hero-actions .ant-btn-background-ghost:active { background: rgba(255, 255, 255, 0.2) !important; }
+
+.hero-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.hero-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  background: rgba(11, 37, 69, 0.55);
+  min-width: 0;
+}
+
+.hero-stat .label { font-size: 12px; color: rgba(255, 255, 255, 0.62); }
+.hero-stat .value { font-size: 26px; font-weight: 650; color: #fff; }
+.hero-stat .value.small { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-stat .sep { color: rgba(255, 255, 255, 0.4); font-weight: 400; }
+.hero-stat .note { font-size: 13px; color: #7ee2b8; }
+
+.markets-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.markets-toolbar h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.markets-filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+.markets .ant-table-wrapper .ant-table-thead > tr > th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+.markets .ant-table-tbody > tr > td { padding-top: 14px; padding-bottom: 14px; }
+.row-go { color: var(--text-3); transition: transform 0.15s, color 0.15s; }
+.markets .ant-table-tbody > tr:hover .row-go { color: var(--navy); transform: translateX(2px); }
+
+@media (max-width: 1024px) {
+  .markets-hero-inner { grid-template-columns: 1fr; gap: 28px; }
+}
+
+@media (max-width: 767px) {
+  .markets-hero-inner { padding: 26px 16px; }
+  .hero-copy h1 { font-size: 24px; }
+  .hero-stat { padding: 14px; }
+  .hero-stat .value { font-size: 20px; }
+  .markets-filters { width: 100%; }
+  .markets-filters .ant-segmented { width: 100%; overflow-x: auto; }
+}
+
+.markets-hero { position: relative; overflow: hidden; }
+.markets-hero-inner { position: relative; z-index: 1; }
+.hero-art { position: absolute; inset: auto 0 0 0; width: 100%; height: 75%; pointer-events: none; }
+
+.ranking-panel { margin: -64px 0 24px; position: relative; z-index: 2; box-shadow: 0 12px 32px rgba(11, 37, 69, 0.12); padding-bottom: 8px; }
+.ranking-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 20px 10px; border-bottom: 1px solid var(--border-soft); }
+.ranking-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.rank-row { display: grid; grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 1fr) 92px 84px; align-items: center; gap: 16px;
+  width: 100%; padding: 12px 20px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background 0.15s; }
+.rank-row + .rank-row { border-top: 1px solid var(--border-soft); }
+.rank-row:hover { background: #f6f8fb; }
+.rank-no { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; font-size: 12.5px; font-weight: 650; background: #eef2f7; color: var(--text-2); }
+.rank-no.top { background: var(--navy); color: #fff; }
+.rank-id { min-width: 0; }
+.rank-bar { height: 6px; border-radius: 3px; background: #f0f2f6; overflow: hidden; }
+.rank-bar i { display: block; height: 100%; border-radius: 3px; }
+.rank-ret { text-align: right; }
+.rank-nav { text-align: right; font-size: 13px; }
+.up-bar { background: var(--up); opacity: 0.7; }
+.down-bar { background: var(--down); opacity: 0.7; }
+
+.markets-hero-inner { padding-bottom: 100px; }
+
+
+@media (max-width: 767px) { .ranking-panel { margin-top: -48px; } .markets-hero-inner { padding-bottom: 64px; } }
+@media (min-width: 768px) { .markets-filters { flex-wrap: nowrap; } }
+@media (max-width: 767px) {
+  .ranking-head { padding: 14px 14px 10px; }
+  .ranking-head .ant-segmented { width: 100%; overflow-x: auto; }
+  .rank-row { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; padding: 11px 14px; }
+  .rank-bar, .rank-nav { display: none; }
+}
+.hero-stat .note.plain { color: rgba(255, 255, 255, 0.6); }
+.hero-stat .value.small.wrap { white-space: normal; }

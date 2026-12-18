@@ -1,9 +1,10 @@
 import request from '@/utils/request'
 
-export const getUserHoldings = (userId: string) => {
-    return request.get(`/public/asset/holdings/${userId}`)
+// The backend takes the user from the access token, so these calls take no user id.
+export const getUserHoldings = () => {
+    return request.get('/asset/holdings')
 }
 
-export const getUserTotalAsset = (userId: string) => {
-    return request.get(`/public/asset/total/${userId}`)
+export const getUserTotalAsset = () => {
+    return request.get('/asset/total')
 }

@@ -1,69 +1,28 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
 
-// https://vitejs.dev/config/
+// Dev server proxies the same paths nginx serves in production.
+const target = process.env.GATEWAY || 'http://localhost:9999'
+
 export default defineConfig({
   plugins: [react()],
-  resolve: {
-    alias: {
-      '@': resolve(__dirname, 'src'),
-      '@components': resolve(__dirname, 'src/components'),
-      '@api': resolve(__dirname, 'src/api'),
-      '@store': resolve(__dirname, 'src/store'),
-      '@utils': resolve(__dirname, 'src/utils'),
-    },
-  },
+  resolve: { alias: { '@': resolve(__dirname, 'src') } },
   server: {
     host: '0.0.0.0',
     port: 3000,
     proxy: {
-      '/api/v1': {
-        target: 'http://localhost:9999',
-        changeOrigin: true,
-      },
-      '/api/support': {
-        target: 'http://localhost:9999',
-        changeOrigin: true,
-      },
-      '/ws/support': {
-        target: 'http://localhost:9999',
-        changeOrigin: true,
-        ws: true,
-      },
-      // Proxy /api to backend-gateway for local development (strips /api)
-      '/api': {
-        target: 'http://localhost:9999',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-        secure: false,
-      }
-    }
+      '/api/v1': { target, changeOrigin: true },
+      '/api/support': { target, changeOrigin: true },
+      '/api': { target, changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, '') },
+    },
   },
   build: {
     outDir: 'dist',
-    assetsDir: 'assets',
-    sourcemap: true,
-    minify: 'terser',
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'react-router-dom'],
-          charts: ['echarts', 'echarts-for-react'],
-          ui: ['antd'],
-          state: ['@reduxjs/toolkit', 'react-redux']
-        }
-      }
-    }
+    sourcemap: false,
+    chunkSizeWarningLimit: 1500,
+    rollupOptions: { output: { manualChunks: { vendor: ['react', 'react-dom', 'react-router-dom'], charts: ['echarts', 'echarts-for-react'], ui: ['antd'] } } },
   },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: './tests/setup.js',
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'html'],
-      exclude: ['node_modules/', 'tests/setup.js']
-    }
-  }
+  test: { globals: true, environment: 'jsdom', setupFiles: './tests/setup.js' },
 })
