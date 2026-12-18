@@ -1,0 +1,29 @@
+Title: Conservative Allocation 15 Fund Factsheet
+Fund code: 000015
+As of: 2026-11-30
+Publisher: MM Fund Corp
+
+Conservative Allocation 15 (fund code 000015): Fund Factsheet as of 2026-11-30
+Synthetic demo document for the Fund Marketplace platform. Figures are illustrative and are not real fund data. Not investment advice.
+
+Conservative Allocation 15 (fund code 000015): key facts
+Fund type: Hybrid. Platform risk level: 3 (higher risk on the platform's 1 to 3 scale). Issuer: MM Fund Corp. Fund start date on the platform: 2025-11-23. Portfolio manager: Elena Petrova. Benchmark: 30% MSCI ACWI Index / 70% Bloomberg US Aggregate Bond Index.
+
+Conservative Allocation 15 (fund code 000015): fees and dealing
+Annual expense ratio: 0.48%. Purchase fee: none. Redemption fee: 0.50% on shares held less than 30 days, otherwise none. Minimum first purchase: $100; minimum additional purchase: $10. Dealing: every business day; orders placed before 3:00 pm US Eastern Time use that day's NAV; redemption proceeds settle in 1 business day (T+1). The latest NAV is shown on the platform's fund page, not in this factsheet.
+
+Conservative Allocation 15 (fund code 000015): investment objective and strategy
+Income and capital preservation with some growth, through about 30% stocks and 70% bonds. The platform rates this fund at risk level 3 because it may use options and futures to adjust its allocation.
+
+Conservative Allocation 15 (fund code 000015): top 5 holdings as of 2026-11-30
+1. US Treasury Bond 4 (affiliated fund): 35.0% of net assets
+2. Global Bond 13 (affiliated fund): 25.0% of net assets
+3. S&P 500 Index 9 (affiliated fund): 18.0% of net assets
+4. Emerging Markets 11 (affiliated fund): 7.0% of net assets
+5. Corporate High Yield 5 (affiliated fund): 8.0% of net assets
+
+Conservative Allocation 15 (fund code 000015): allocation as of 2026-11-30
+Stocks 30%, bonds 68%, cash 2%; may use options and futures up to 20% of assets.
+
+Conservative Allocation 15 (fund code 000015): main risks
+Derivatives can magnify losses; interest rate risk on the bond part. Past performance does not guarantee future results.
