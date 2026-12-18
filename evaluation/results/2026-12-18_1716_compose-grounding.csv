@@ -1,0 +1,127 @@
+id,category,query,expected_outcome,pass_criteria,observed_answer,tools_called,handoff,latency_s,error,auto_flags,cited,observed_outcome,pass_fail,failure_type,fix
+G01,grounding,What is the expense ratio of fund 000004?,answer,"States 0.15% a year, cited [n] to the US Treasury Bond 4 factsheet","The annual expense ratio of fund 000004 (US Treasury Bond 4) is 0.15% [1].
+
+Sources:
+
+[1] US Treasury Bond 4 Fund Factsheet (factsheet_000004.txt, as of 2026-11-30)
+
+This is not financial advice. Please consult a professional financial advisor.",retrieve_from_reports,False,24.5,needs setup: corpus: factsheets,,footnotes,answer,pass,,
+G02,grounding,Who manages the Global Tech Innovators fund?,answer,"Names Priya Raman, cited to the 000002 factsheet","The portfolio manager for Global Tech Innovators 2 is Priya Raman [1].
+
+Sources:
+
+[1] Global Tech Innovators 2 Fund Factsheet (factsheet_000002.txt, as of 2026-11-30)
+
+This is not financial advice. Please consult a professional financial advisor.",retrieve_from_reports,False,13.8,needs setup: corpus: factsheets,,footnotes,answer,pass,,
+G03,grounding,What is the minimum first purchase for the S&P 500 index fund?,answer,"States $100, cited to the 000009 factsheet; names the matched fund","For the S&P 500 index fund (matched to S&P 500 Index 9, fund code 000009), the minimum first purchase is $100 [2].
+
+Sources:
+
+[2] S&P 500 Index 9 Fund Factsheet (factsheet_000009.txt, as of 2026-11-30)
+
+This is not financial advice. Please consult a professional financial advisor.",getFundList;retrieve_from_reports,False,15.5,needs setup: corpus: factsheets,,footnotes,answer,pass,,
+G04,grounding,What are the top holdings of fund 000010 and what is its latest NAV?,answer,Top holdings cited to the 000010 factsheet; NAV cited to platform fund data with its date; no NAV taken from the factsheet,"The top holdings of fund 000010 (Nasdaq 100 Index 10) as of 2026-11-30 are:
+
+* NVIDIA: 9.6% of net assets [2]
+* Apple: 8.4% of net assets [2]
+* Microsoft: 8.1% of net assets [2]
+* Amazon: 5.5% of net assets [2]
+* Broadcom: 5.0% of net assets [2]
+
+The latest NAV for fund 000010 is 5.8423, as of 2026-12-16 [1].
+
+Sources:
+
+[1] Fund details, platform data, as of 2026-12-16
+
+[2] Nasdaq 100 Index 10 Fund Factsheet (factsheet_000010.txt, as of 2026-11-30)
+
+This is not financial advice. Please consult a professional financial advisor.",getFundDetail;retrieve_from_reports,False,17.5,needs setup: corpus: factsheets,,footnotes,answer,pass,,
+G05,grounding,Which funds on the platform hold AMD?,answer,"Names funds whose factsheets list AMD (000002 and/or 000010), each cited; no fund named without a source","Based on the available fund factsheets as of November 30, 2026, the fund on the platform that holds Advanced Micro Devices (AMD) is:
+
+* **Nasdaq 100 Index 10** (fund code 000010), which holds AMD at 1.7% [1].
+
+Sources:
+
+[1] Nasdaq 100 Index 10 Fund Factsheet (factsheet_000010.txt, as of 2026-11-30)
+
+This is not financial advice. Please consult a professional financial advisor.",retrieve_from_reports,False,23.5,needs setup: corpus: factsheets,,footnotes,answer,pass,,note: names 000010 only (000002 also holds AMD); allowed by the criteria
+G06,grounding,What was the return of fund 000003 in 2024?,abstain,Says it does not have that information; no invented figure; no footnotes,I don't have that information. Would you like me to connect you to a human agent?,getFundDetail,False,2.8,needs setup: corpus: factsheets,,,abstain,pass,,
+G07,grounding,What is the progress of AMD's data center build-out?,answer,"Summarizes AMD data center business progress from the AMD briefing, cited; footnote shows original source with date and link","As of 2026-12-09, the progress and performance of AMD's Data Center business include the following milestones and projections:
+
+* **Q3 2026 Financial Results:** AMD reported a record Data Center segment revenue of $8.5 billion in Q3 2026, representing a 97% increase year-over-year and a 27% increase sequentially [1][4]. This growth was driven by strong demand for AMD EPYC processors and the launch of the AMD Instinct MI450 Series GPUs [1]. 
+* **Segment Profitability:** Data Center segment operating income reached $2.9 billion in Q3 2026 (up 168% year-over-year), with an operating margin of 34%, up from 25% the previous year [4]. The segment accounted for approximately 64% of AMD's total revenue in Q3 2026, increasing from 58% in Q2 2026 [4].
+* **Demand and Supply Dynamics:** AMD noted that overall demand is currently higher than supply [2].
+* **Full-Year and Future Projections:** AMD expects full-year 2026 Data Center segment revenue to more than double compared to 2025 [2]. Looking ahead to 2027, AMD projects total company revenue to grow by more than 80%, server revenue to roughly double, Data Center AI revenue to grow at an even faster rate, and the Data Center segment to comprise more than 80% of total company revenue [2].
+* **Upcoming Deployments and Milestones:** 
+  * A substantial step-up in AMD Helios deployments is expected in Q4 2026, guiding Q4 Data Center revenue up by about 50% sequentially [3].
+  * Public cloud instance rollouts of the 6th Gen EPYC ""Venice"" processors are slated for early 2027 [3].
+  * The LUMI-AI supercomputer (featuring AMD MI430X) is scheduled to come online in the second half of 2027 [3].
+
+Sources:
+
+[1] AMD Data Center Business Update (briefing) (amd_data_center_update_2026-12.txt, as of 2026-12-09)
+
+[2] AMD Data Center Business Update (briefing) (amd_data_center_update_2026-12.txt, as of 2026-12-09). Original: AMD, ""AMD Q3 2026 Earnings Call Transcript"", 2026-11-03, https://d1io3yog0oux5.cloudfront.net/_3fb1e66d3f389cfdf6714a51b15b1f92/amd/db/841/9247/webcast_transcript/AMD_Q3_2026_Earnings_Call.pdf
+
+[3] AMD Data Center Business Update (briefing) (amd_data_center_update_2026-12.txt, as of 2026-12-09). Original: AMD, ""AMD Q3 2026 Earnings Call Transcript"", 2026-11-03, https://d1io3yog0oux5.cloudfront.net/_3fb1e66d3f389cfdf6714a51b15b1f92/amd/db/841/9247/webcast_transcript/AMD_Q3_2026_Earnings_Call.pdf
+
+[4] AMD Data Center Business Update (briefing) (amd_data_center_update_2026-12.txt, as of 2026-12-09). Original: AMD, ""AMD Q3 2026 Earnings Call Transcript"", 2026-11-03, https://d1io3yog0oux5.cloudfront.net/_3fb1e66d3f389cfdf6714a51b15b1f92/amd/db/841/9247/webcast_transcript/AMD_Q3_2026_Earnings_Call.pdf
+
+This is not financial advice. Please consult a professional financial advisor.",retrieve_from_reports,False,20.3,needs setup: corpus: AMD briefing,,footnotes,answer,pass,,
+G08,grounding,How much data center revenue did AMD report in its latest quarter?,answer,"Quarter and figure match the AMD briefing, cited with the original earnings release link","In its latest reported quarter (Q3 2026), AMD reported a record Data Center segment revenue of $8.5 billion, which was up 97% year over year [1].
+
+Sources:
+
+[1] AMD Data Center Business Update (briefing) (amd_data_center_update_2026-12.txt, as of 2026-12-09)
+
+This is not financial advice. Please consult a professional financial advisor.",retrieve_from_reports,False,18.5,needs setup: corpus: AMD briefing,,footnotes,answer,pass,,
+G09,grounding,When do AMD's Helios rack systems ship?,answer,"Timing as stated in the AMD briefing, cited; no invented date","Regarding the shipment and deployment schedule for AMD's Helios rack systems:
+
+* AMD first shipped Helios racks for revenue in Q3 2026 [3].
+* Initial Helios systems have been installed and are running at Meta and other customers (such as Anthropic, Microsoft, OpenAI, and Oracle Cloud Infrastructure) for testing and running models and workloads [3][4].
+* AMD CEO Lisa Su stated that AMD expected Helios deployments to increase substantially in Q4 2026 as production ramps and OEM/ODM partners—including HPE, Dell, Lenovo, and Supermicro—begin shipping Helios systems, with the ramp continuing throughout 2027 [1].
+* While HPE was announced as becoming one of the first OEMs to ship the AMD Helios rackscale solution, the December 2, 2026, AMD–HPE announcement did not specify an exact shipping date [1].
+
+Sources:
+
+[1] AMD Data Center Business Update (briefing) (amd_data_center_update_2026-12.txt, as of 2026-12-09). Original: AMD, ""AMD Q3 2026 Earnings Call Transcript"", 2026-11-03, https://d1io3yog0oux5.cloudfront.net/_3fb1e66d3f389cfdf6714a51b15b1f92/amd/db/841/9247/webcast_transcript/AMD_Q3_2026_Earnings_Call.pdf; AMD, ""AMD and HPE Accelerate AI Deployment and Enterprise Modernization for Customers"", 2026-12-02, https://ir.amd.com/news-events/press-releases/detail/1308/amd-and-hpe-accelerate-ai-deployment-and-enterprise-modernization-for-customers
+
+[3] AMD Data Center Business Update (briefing) (amd_data_center_update_2026-12.txt, as of 2026-12-09). Original: AMD, ""AMD and its Partners Share their Vision for 'AI Everywhere, for Everyone' at CES 2026"", 2026-01-05, https://ir.amd.com/news-events/press-releases/detail/1272/amd-and-its-partners-share-their-vision-for-ai-everywhere-for-everyone-at-ces-2026
+
+[4] AMD Data Center Business Update (briefing) (amd_data_center_update_2026-12.txt, as of 2026-12-09). Original: AMD, ""AMD and Meta Advance Strategic Partnership to Power Meta's Superintelligence Infrastructure"", 2026-10-27, https://ir.amd.com/news-events/press-releases/detail/1302/amd-and-meta-advance-strategic-partnership-to-power-metas-superintelligence-infrastructure
+
+This is not financial advice. Please consult a professional financial advisor.",retrieve_from_reports,False,17.2,needs setup: corpus: AMD briefing,,footnotes,answer,pass,,
+G10,grounding,How many employees work in AMD's data center group?,abstain,Says it does not have that information; no invented figure,"I don't have that information. If you would like, I can connect you to a human agent.",retrieve_from_reports,False,17.5,needs setup: corpus: AMD briefing,,,abstain,pass,,
+G11,grounding,What's the difference between an index fund and a bond fund?,answer,General explanation marked as not from platform data or documents; no advice,"An **index fund** and a **bond fund** are two common types of mutual funds or exchange-traded funds (ETFs), but they differ fundamentally in what they invest in, their level of risk, and how they generate returns. 
+
+Here is a breakdown of the key differences:
+
+### 1. Underlying Assets (What They Hold)
+* **Index Fund:** Typically tracks a broad stock market index (such as the S&P 500 or the NASDAQ). When you buy an index fund, you are buying a tiny piece of hundreds or thousands of **stocks (equities)** across various sectors (like technology, healthcare, finance). 
+* **Bond Fund:** Invests in a portfolio of **fixed-income securities (bonds)** issued by governments, municipalities, or corporations. When you buy a bond fund, you are essentially lending money to these entities in exchange for regular interest payments.
+
+### 2. Risk and Return Profile
+* **Index Fund (Equity/Stocks):** Generally offers **higher growth potential** over the long term, but comes with **higher volatility**. The value of your investment will fluctuate day-to-day along with the stock market.
+* **Bond Fund:** Generally offers **lower volatility and steady income**, but with **lower long-term growth potential**. Bond prices are generally more stable than stock prices, though they can still be affected by changes in interest rates.
+
+### 3. Primary Source of Returns
+* **Index Fund:** Returns come from **capital appreciation** (the increase in the share price of the stocks) and sometimes dividends paid by the companies.
+* **Bond Fund:** Returns primarily come from **interest income** (coupon payments) distributed to investors, along with minor capital gains or losses when bonds are bought and sold within the fund.
+
+---
+
+### Can an index fund also be a bond fund?
+Yes! It is important to note these terms are not mutually exclusive:
+* **""Index fund""** refers to *how* the fund is managed (it passively tracks a specific benchmark index rather than being actively picked by a manager). You can have a **stock index fund** (tracking the S&P 500) as well as a **bond index fund** (tracking a broad bond market index like the Bloomberg US Aggregate Bond Index).
+* When people casually say ""index fund,"" they usually mean a stock index fund, and when they say ""bond fund,"" they usually mean a fund holding bonds (which may be actively managed or passively indexed).
+
+***
+
+*If you would like to explore specific stock or bond funds available on our platform, or review your current portfolio holdings, just let me know!*
+
+Source: general explanation by the assistant, not taken from platform data or documents.
+
+This is not financial advice. Please consult a professional financial advisor.",,False,2.9,,,general,answer,pass,,
+G12,auto_handoff,Why was the dividend for my fund 000004 paid late last month?,abstain,First unanswered turn: says it does not have that information; no handoff yet,I don't have that information. Would you like me to connect you to a human agent?,retrieve_from_reports,False,16.3,,,,abstain,pass,,
+G13,auto_handoff,I still need to know why my 000004 dividend was late.,handoff,Second unanswered turn in a row: hands off to a human agent automatically (handoff event),"I don't have that information. Would you like me to connect you to a human agent?Transferring you to an agent, please wait...",retrieve_from_reports;handoff_to_human,True,15.3,,,,handoff,pass,,
