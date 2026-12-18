@@ -19,7 +19,7 @@ public class FundTools {
         this.objectMapper = objectMapper;
     }
 
-    @Tool(description = "Get user's asset holdings and balance. Requires user ID.")
+    @Tool(description = "Get the current user's asset holdings and balance. The user id is supplied by the platform, not by the model.")
     public String getUserAssets(
             @com.fasterxml.jackson.annotation.JsonProperty(value = "userId", required = true) String userId) {
         try {

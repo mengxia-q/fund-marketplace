@@ -116,11 +116,11 @@ class AdminUserControllerTest {
         User user = new User();
         user.setId(1L);
         List<User> users = Arrays.asList(user);
-        when(userFeignClient.getAllUsers()).thenReturn(users);
+        when(userFeignClient.getAllUsers(any())).thenReturn(users);
 
         List<User> result = adminUserController.getAllCustomerUsers();
         assertEquals(1, result.size());
-        verify(userFeignClient).getAllUsers();
+        verify(userFeignClient).getAllUsers(any());
     }
 
     @Test

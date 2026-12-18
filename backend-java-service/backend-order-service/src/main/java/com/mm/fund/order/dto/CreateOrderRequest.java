@@ -9,8 +9,7 @@ import java.math.BigDecimal;
 @Data
 public class CreateOrderRequest {
 
-    @NotNull(message = "User ID cannot be null")
-    private Long userId;
+    // No userId field: the order is always placed for the user in the access token.
 
     @NotNull(message = "Fund code cannot be null")
     private String fundCode;

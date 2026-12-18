@@ -163,7 +163,8 @@ class UserServiceTest {
         when(jwtUtil.extractUsername("validRefreshToken")).thenReturn("testuser");
         when(userMapper.findByUsername("testuser")).thenReturn(user);
         when(jwtUtil.validateRefreshToken("validRefreshToken", "testuser")).thenReturn(true);
-        when(jwtUtil.generateAccessToken(eq("testuser"), anyList())).thenReturn("newAccessToken");
+        // The refreshed access token must keep the user id, or the AI assistant loses the caller's identity
+        when(jwtUtil.generateAccessToken(eq("testuser"), eq(1L), anyList())).thenReturn("newAccessToken");
 
         // When
         LoginResponse result = userService.refreshToken("validRefreshToken");
@@ -177,7 +178,7 @@ class UserServiceTest {
         verify(jwtUtil).extractUsername("validRefreshToken");
         verify(userMapper).findByUsername("testuser");
         verify(jwtUtil).validateRefreshToken("validRefreshToken", "testuser");
-        verify(jwtUtil).generateAccessToken(eq("testuser"), anyList());
+        verify(jwtUtil).generateAccessToken(eq("testuser"), eq(1L), anyList());
     }
 
     @Test

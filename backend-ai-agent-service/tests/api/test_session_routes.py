@@ -61,7 +61,7 @@ async def test_delete_session_success(mocker):
         response = await ac.request(
             "DELETE",
             "/api/v1/sessions/sess-123",
-            json={"user_id": "user_1"}  # Body embed=True implies nested but here it expects top level dict with user_id key
+            json={"user_id": "user_1"}  # ignored: the owner comes from the token
         )
 
     app.dependency_overrides.clear()

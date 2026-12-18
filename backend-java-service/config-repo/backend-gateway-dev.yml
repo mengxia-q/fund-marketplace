@@ -20,11 +20,11 @@ spring:
         - id: backend-order-service
           uri: lb://BACKEND-ORDER-SERVICE
           predicates:
-            - Path=/order/**, /admin/order/**, /public/order/**
+            - Path=/order/**, /admin/order/**
         - id: backend-asset-service
           uri: lb://BACKEND-ASSET-SERVICE
           predicates:
-            - Path=/asset/**, /public/asset/**
+            - Path=/asset/**
         - id: backend-admin-service
           uri: lb://BACKEND-ADMIN-SERVICE
           predicates:
@@ -52,7 +52,7 @@ spring:
       globalcors:
         cors-configurations:
           '[/**]':
-            allowedOriginPatterns: ["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "http://192.168.12.166", "http://192.168.12.166:81", "https://*.yourdomain.com"]
+            allowedOriginPatterns: ["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "http://localhost:8090", "http://localhost:8091", "https://*.yourdomain.com"]
             allowedMethods: [GET, POST, PUT, DELETE, OPTIONS, HEAD]
             allowedHeaders: ["*"]
             allowCredentials: true

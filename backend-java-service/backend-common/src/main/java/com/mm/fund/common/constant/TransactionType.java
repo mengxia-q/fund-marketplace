@@ -4,8 +4,8 @@ package com.mm.fund.common.constant;
  * Transaction type enum
  */
 public enum TransactionType {
-    BUY(0, "买入"),
-    SELL(1, "卖出");
+    BUY(0, "Buy"),
+    SELL(1, "Sell");
 
     private final int code;
     private final String description;

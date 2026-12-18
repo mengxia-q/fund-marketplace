@@ -26,6 +26,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authz -> authz
                         .requestMatchers("/public/**").permitAll() // Public endpoints
                         .requestMatchers("/actuator/**").permitAll() // Health check endpoints
+                        // Service-to-service only: InternalAssetController checks the internal service token
+                        .requestMatchers("/internal/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll() // OpenAPI endpoints
                         .anyRequest().authenticated() // All requests require authentication
                 );

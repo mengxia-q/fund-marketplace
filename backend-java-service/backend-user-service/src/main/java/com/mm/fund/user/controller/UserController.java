@@ -38,8 +38,4 @@ public class UserController {
         return userService.findByUsername(username);
     }
 
-    @GetMapping("/list")
-    public java.util.List<User> getAllUsers() {
-        return userService.findAll();
-    }
 }

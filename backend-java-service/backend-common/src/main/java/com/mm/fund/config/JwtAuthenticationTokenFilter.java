@@ -36,8 +36,6 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter {
             "/admin/user/refresh",
             "/public/user/**",
             "/public/product/**",
-            "/public/order/**",
-            "/public/asset/**",
             "/api/tasks/**", // Allow Task Service endpoints
             "/actuator/**" // Allow health check endpoints
     );
@@ -63,7 +61,7 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter {
 
         try {
             String jwt = parseJwt(request);
-            if (jwt != null && jwtUtil.validateToken(jwt, jwtUtil.extractUsername(jwt))) {
+            if (jwt != null && jwtUtil.validateAccessToken(jwt, jwtUtil.extractUsername(jwt))) {
                 String username = jwtUtil.extractUsername(jwt);
 
                 // Extract authorities (roles/permissions) from JWT
