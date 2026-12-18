@@ -1,10 +1,16 @@
+import os
+
+# Required settings must exist before the app is imported; tests never use real values.
+os.environ.setdefault("JWT_SECRET", "test-secret-for-pytest-only-0123456789")
+os.environ.setdefault("DB_URL", "postgresql://test:test@localhost:5432/test")
+
 import pytest
 from fastapi.testclient import TestClient
 import httpx
 from unittest.mock import AsyncMock, MagicMock
 from app.main import app
 from app.api.routes import router, ws_router
-from app.core.security import get_current_admin, get_ws_token
+from app.core.security import get_current_agent, get_current_customer, get_ws_token
 
 # Mock the database
 @pytest.fixture
@@ -20,6 +26,7 @@ def mock_db(mocker):
     
     # Also patch wherever it's imported just in case
     mocker.patch("app.api.routes.db", db_mock)
+    mocker.patch("app.main.db", db_mock)  # the app's lifespan connects at startup
     mocker.patch("app.services.kafka_consumer.db", db_mock)
     return db_mock
 
@@ -49,9 +56,12 @@ def mock_manager(mocker):
     mocker.patch("app.services.kafka_consumer.manager", manager_mock)
     return manager_mock
 
-# Mock current admin dependency
+# Mock current agent and customer dependencies
 async def override_get_current_admin():
     return {"sub": "admin123", "authorities": ["ROLE_ADMIN"]}
+
+async def override_get_current_customer():
+    return {"sub": "user1", "userId": 1, "authorities": ["user"]}
 
 # Mock websocket token dependency
 async def override_get_ws_token():
@@ -59,7 +69,8 @@ async def override_get_ws_token():
 
 @pytest.fixture
 def client(mock_db, mock_kafka, mock_manager):
-    app.dependency_overrides[get_current_admin] = override_get_current_admin
+    app.dependency_overrides[get_current_agent] = override_get_current_admin
+    app.dependency_overrides[get_current_customer] = override_get_current_customer
     app.dependency_overrides[get_ws_token] = override_get_ws_token
     
     with TestClient(app) as test_client:
