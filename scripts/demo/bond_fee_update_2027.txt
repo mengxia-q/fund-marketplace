@@ -1,0 +1,9 @@
+Title: Bond fund purchase fee update, January 2027
+Publisher: Fund Marketplace Operations
+As of: 2026-12-14
+
+From January 1, 2027, the purchase fee on all bond funds sold on the platform (Municipal Bond Fund 6, Corporate High Yield 5, US Treasury Bond 4 and Global Bond 13) is reduced from 0.10% to 0.05% of the amount invested.
+
+Redemption fees are unchanged. Orders placed before January 1, 2027 are charged the current 0.10% fee, even if they are confirmed later.
+
+This notice is a demonstration document; the platform and its funds are synthetic.

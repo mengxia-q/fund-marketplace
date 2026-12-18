@@ -4,7 +4,8 @@
 # Fund Marketplace - Advanced Local Development Manager (Mac)
 # ============================================================================
 # Requires: curl, lsof, jq
-# Prerequisite: Heavy middleware MUST be running on MiniPC (192.168.12.166)
+# Prerequisite: middleware (MySQL, PostgreSQL, Redis, Kafka, Qdrant) must be running and
+# reachable at the hosts configured in the environment (see .env.example)
 # ============================================================================
 
 # We use parallel arrays since macOS bash (v3) doesn't support associative arrays (declare -A)
