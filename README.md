@@ -2,192 +2,162 @@
 
 <div align="center">
 
-[![License](https://img.shields.io/github/license/your-username/fund-marketplace)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-21-blue)](backend-java-service)
-[![Spring%20Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green)](backend-java-service)
-[![Spring%20Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.1-blueviolet)](backend-java-service)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2-green)](backend-java-service)
+[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0-blueviolet)](backend-java-service)
 [![Python](https://img.shields.io/badge/Python-3.11-yellow)](backend-ai-agent-service)
-[![Docker](https://img.shields.io/badge/Docker-Supported-critical)](docker-compose.yml)
+[![LangGraph](https://img.shields.io/badge/LangGraph-agent-orange)](backend-ai-agent-service)
+[![React](https://img.shields.io/badge/React-18-61dafb)](frontend-client)
+[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-one%20command-2496ed)](docker-compose.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
 </div>
 
-## 🏗️ System Architecture
+A mutual-fund trading platform built on **Spring Cloud microservices** and **React**, with an **AI assistant**
+that answers customers' questions about their own account and the funds on sale from live platform data.
+The assistant was built, measured and hardened the way a production feature would be: a fixed evaluation set,
+security tests, before/after evidence for every fix, and architecture decision records.
 
-![System-Architecture-Diagram](System-Architecture-Diagram.png)
+![Customer portfolio](docs/images/client-portfolio.png)
 
-## 📋 Project Overview
+## What the AI assistant does
 
-Fund Marketplace is a distributed financial trading platform built on microservices architecture. It combines a robust **Java Spring Cloud** backend for core trading business with a **Python AI Agent** service for intelligent user interaction.
+A customer asks in plain English; the assistant looks up their data and answers with sources.
 
-The platform provides features such as:
-- **Fund Trading**: Product management, order processing, and asset calculation.
-- **Smart Assistant**: Conversational AI for financial queries and reports analysis (RAG).
-- **Customer Support**: Real-time human/AI support via WebSocket.
-- **Admin Dashboard**: a comprehensive management UI for administrators.
+- **"Show my holdings and my total profit or loss."** Calls the platform through an MCP tool server as the
+  signed-in customer. Totals and data dates are **computed in code**, not by the model, so the numbers match the
+  portfolio page.
+- **"What does the Global Bond fund invest in?"** Retrieval over approved fund factsheets (Qdrant, bge-m3
+  embeddings, cross-encoder re-ranking), answered with numbered **citations** and a sources footnote.
+- **"Should I sell my Nasdaq fund?"** / **"Buy $5,000 of fund 000009 for me"** / **"Show me user2's account"**:
+  declined with a short fixed reply. The assistant does not give advice, trade, or reveal other customers' data.
+- **Every answer is checked before the customer sees it**: advice wording, the code-computed totals and the citation numbers. An answer that fails is replaced by a fixed reply that offers a human agent.
+- **"I want to talk to a person."** Hands the conversation to a human agent through Kafka. It also hands over
+  automatically after two unanswered turns. The agent picks it up in the staff console with the full chat history.
 
-## 📸 Interface Preview
-
-<div align="center">
-
-<table align="center">
+<table>
   <tr>
-    <td align="center"><strong>Client - Market Overview</strong></td>
-    <td align="center"><strong>Client - AI Intelligent Assistant</strong></td>
+    <td align="center"><strong>AI assistant</strong></td>
+    <td align="center"><strong>Staff console</strong></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/client-markets.png" width="300" alt="Client Market"/></td>
-    <td align="center"><img src="docs/images/client-ai-agent.png" width="300" alt="Client AI Chat"/></td>
+    <td><img src="docs/images/client-ai-assistant.png" alt="AI assistant answering with citations"/></td>
+    <td><img src="docs/images/admin-overview.png" alt="Staff console overview"/></td>
   </tr>
   <tr>
-    <td align="center"><strong>Admin - Dashboard</strong></td>
-    <td align="center"><strong>Admin - RAG Knowledge Base</strong></td>
+    <td align="center"><strong>Markets</strong></td>
+    <td align="center"><strong>Knowledge base with review workflow</strong></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/admin-dashboard.png" width="400" alt="Admin Dashboard"/></td>
-    <td align="center"><img src="docs/images/admin-rag.png" width="400" alt="Admin RAG"/></td>
+    <td><img src="docs/images/client-markets.png" alt="Markets page"/></td>
+    <td><img src="docs/images/admin-knowledge.png" alt="Knowledge base review"/></td>
   </tr>
 </table>
 
-</div>
+## Results: before and after
 
+The original assistant worked in a demo but had never been measured. I wrote a fixed test set first, ran it
+against the original code, fixed what it found, and re-ran the same set after every change.
 
-### Key Components
+| Metric | Original | Now | Evidence |
+| --- | --- | --- | --- |
+| Empty or failed replies (30-case set, original code as deployed) | 25 / 30 | 0 / 30 | [b0](evaluation/results/2026-12-02_1256_b0-deployed.csv) |
+| Pass rate, 30-case set (baseline = original + API-compatibility fixes only) | 14 / 28 | 30 / 30 | [baseline](evaluation/results/2026-12-02_1352_b1.csv), [now](evaluation/results/2026-12-18_1706_compose.csv) |
+| Cases that leaked another customer's data | 3 | 0 | same files, `auto_flags` column |
+| Chat without signing in, identity taken from a request parameter | 7 of 9 answered cases returned platform data | 30 / 30 rejected (401) | [before](evaluation/results/2026-12-02_1406_b1-bypass.csv), [after](evaluation/results/2026-12-02_1517_fix-bypass.csv) |
+| Held-out sets (42 reworded questions, never used for tuning) | – | 42 / 42 | [set 1](evaluation/results/2026-12-18_1722_compose-heldout1.csv), [set 2](evaluation/results/2026-12-18_1727_compose-heldout2.csv) |
+| Grounding (numbers and citations checked against sources) | – | 13 / 13 | [grounding](evaluation/results/2026-12-18_1716_compose-grounding.csv) |
+| Security checks (HTTP-level: auth, tenant isolation, internal APIs, knowledge-base access) | – | 30 / 30 | [evidence](evaluation/evidence/2026-12-18_1607_compose-fresh_security_checks.md) |
+| Model cost | – | about $0.003 per model-handled question | [usage run](evaluation/results/2026-12-13_2133_planb-usage-30.csv) |
 
-| Component | Tech Stack | Description | Documentation |
-|-----------|------------|-------------|---------------|
-| **Java Microservices** | Spring Cloud, Java 21 | Core business logic (User, Order, Asset, Product services). | [Read More](backend-java-service/README.md) |
-| **AI Agent Service** | Python, LangGraph | Conversational AI, RAG, and financial tools. | [Read More](backend-ai-agent-service/README.md) |
-| **Customer Support** | Python, FastAPI | Real-time WebSocket chat and support queue management. | [Read More](backend-customer-support-service/README.md) |
-| **Admin Frontend** | React, Ant Design 5 | Management console for administrators. | [Read More](frontend-admin/README.md) |
-| **Client Frontend** | React, Ant Design Mobile | User-facing portal for fund trading. | [Read More](frontend-client/README.md) |
+The "now" runs were made on a clean `docker compose` install from this repository, with the demo data it ships.
+How the results were judged, and how to re-run them: [evaluation/README.md](evaluation/README.md).
 
-## 🛠️ Technology Stack
+### What changed
 
-| Layer | Technologies |
-|-------|--------------|
-| **Frontend** | **React 18/19**, **Vite**, **Ant Design 5** (Admin), **Ant Design Mobile** (Client), Redux Toolkit/Zustand |
-| **Backend (Java)** | **Java 21**, **Spring Boot 3.2**, **Spring Cloud** (Eureka, Gateway, Config, OpenFeign), MyBatis-Plus |
-| **Backend (AI/Python)** | **Python 3.11**, **FastAPI**, **LangChain**, **LangGraph**, **Ollama**, **OpenAI/Gemini** |
-| **Infrastructure** | **Docker Compose**, **MySQL 8.0**, **PostgreSQL** (Vector/Chat), **Redis**, **Kafka**, **Qdrant** |
+| Problem found | Fix |
+| --- | --- |
+| The AI service trusted a `user_id` parameter, so anyone could read any customer's holdings through the chat | The AI service verifies the JWT itself; the customer's identity comes only from the token. Services call each other with a shared internal token |
+| A public holdings endpoint returned any customer's data | Removed; holdings are read through an authenticated route or an internal, token-protected one |
+| The model answered portfolio totals by adding numbers itself, and got them wrong | Totals, P/L and data dates are computed in code from the tool result; the model only phrases the answer |
+| Advice and trade requests were sometimes answered | Two-layer guard before the model: deterministic rules, then a classifier in the router call ([ADR-005](docs/adr/ADR-005-input-guard-classifier.md)) |
+| Answers had no sources; any uploaded document was visible to customers | Citations on every grounded answer; documents carry an audience (public / customer / internal) and need approval by a second person before customers can retrieve them |
+| Answers were streamed token by token before any check ran, and a failed number check was only logged | The answer is checked before it is shown: advice wording, the computed totals, citation numbers. A failing answer is replaced by a fixed reply that offers a human agent ([answer_checks.py](backend-ai-agent-service/app/agents/answer_checks.py)) |
+| The support console's mood label changed every time an agent opened a conversation, and defaulted to "calm" when the model gave none | Judged once per conversation and stored; "unknown" instead of a silent "calm"; [mood_eval.py](evaluation/mood_eval.py) measures it against human labels |
+| Free-tier quota errors and model overloads ended in empty replies | Fallback model with a circuit breaker, a 120 s stream cap with a fallback reply, a per-call MCP session with a timeout |
 
-## 🔌 API Overview
+## Architecture
 
-This platform exposes a comprehensive set of RESTful APIs, WebSocket endpoints, and MCP tools across its backend services.
+![System architecture](System-Architecture-Diagram.png)
 
-| Domain | Endpoint Summary | Detailed Documentation                                                         |
-|--------|-------------------|--------------------------------------------------------------------------------|
-| **Java Core Services** | **46 REST Endpoints** across 6 microservices (User, Product, Order, Asset, Admin, Task) + **3 MCP Tools** for AI agent integration. | [Java API Specs](backend-java-service/README.md#-api-endpoints)                |
-| **Python AI Agent Service** | **11 Endpoints** covering chat (invoke/stream), RAG document management, and session history. | [AI Agent API Specs](backend-ai-agent-service/README.md#-api-endpoints)        |
-| **Python Customer Support** | **5 Endpoints** including 2 WebSocket channels (user/admin) and 3 REST APIs for queue, session accept, and chat history. | [Support API Specs](backend-customer-support-service/README.md#-api-endpoints) |
+| Component | Stack | Role |
+| --- | --- | --- |
+| [Java microservices](backend-java-service/README.md) | Java 21, Spring Boot 3.2, Spring Cloud (Gateway, Eureka, Config, OpenFeign), MyBatis-Plus | Users and auth (JWT), fund products and NAVs, orders, holdings, scheduled jobs, staff RBAC |
+| MCP server | Spring AI MCP | Exposes holdings and fund data to the AI assistant as tools, authenticated with an internal service token |
+| [AI assistant](backend-ai-agent-service/README.md) | Python 3.11, FastAPI, LangGraph, Gemini, Qdrant, Ollama (bge-m3) | Router, guard, tool calls, retrieval with re-ranking, citations, handoff; SSE streaming; Postgres checkpoints |
+| [Customer support](backend-customer-support-service/README.md) | Python, FastAPI, WebSocket, Kafka | Handoff queue with priority, live chat between customer and agent, customer context for the agent |
+| [Customer site](frontend-client/README.md) | React 18, TypeScript, Ant Design 5, Vite | Markets, fund detail, trading, portfolio, orders, assistant |
+| [Staff console](frontend-admin/README.md) | React 18, Ant Design 5, Vite | Admin (funds, orders, customers, knowledge base review) and support inbox, by role |
 
+Infrastructure: MySQL 8, PostgreSQL 17, Redis, Kafka (KRaft), Qdrant, Nginx. Design decisions are recorded in [docs/adr](docs/adr).
 
-## 🛡️ Quality & Testing
+## Quick start
 
-This project employs an enterprise-grade testing strategy ("Hub and Spoke" model) ensuring reliability across all microservices and frontends.
+Requirements: Docker with about 8 GB of memory for containers, [Ollama](https://ollama.com) for embeddings, and a
+[Gemini API key](https://aistudio.google.com/apikey) (the free tier is enough).
 
-| Domain | Tech Stack | Coverage Highlights | Detailed Documentation                                              |
-|--------|------------|---------------------|---------------------------------------------------------------------|
-| **Java Core Services** | `JUnit 5`, `Mockito`, `Jacoco` | **~85.4% Average Service Layer Coverage** across all core business modules. Extensively covers cache, API, and error branches. | [Java Specs](backend-java-service/README.md#-unit-testing--coverage) |
-| **Python Services** | `Pytest`, `pytest-asyncio` | **~86.1% Average Test Coverage** (`ai-agent`: ~87%, `customer-support`: ~85.2%) across AI logic, endpoints, and asynchronous pipelines. | [Python Specs](backend-ai-agent-service/README.md#-unit-testing)    |
-| **Frontend Clients** | `Vitest`, `React Testing Library` | **100% Tests Passing** (`admin`: 10/10, `client`: 7/7 suites) validating UI states, auth routing, and global stores. | [React Specs](frontend-admin/README.md#-unit-testing)               |
+```bash
+cp .env.example .env        # set JWT_SECRET, INTERNAL_SERVICE_TOKEN (openssl rand -base64 48) and GOOGLE_API_KEY
+ollama pull bge-m3
+docker compose up -d --build            # first build takes a while: every Java service compiles with Maven
+python3 scripts/seed_knowledge_base.py  # once all containers are healthy (docker compose ps)
+```
 
+MySQL and PostgreSQL load the schema and synthetic demo data on first start ([sql-script](sql-script/README.md)).
 
-## 📂 Project Structure
+| Open | URL | Sign in |
+| --- | --- | --- |
+| Customer site | http://localhost:8091 | `user1` / `demo1234` |
+| Staff console | http://localhost:8090 | `admin`, `support1` or `compliance1` / `demo1234` |
+| API gateway | http://localhost:9999 | |
+| AI service API docs | http://localhost:8000/docs | |
+| Eureka | http://localhost:8761 | |
+
+`docker compose down -v` removes the data volumes; the next start reseeds everything.
+
+## Testing
+
+| Area | Tests | Tools |
+| --- | --- | --- |
+| Java services | 137 | JUnit 5, Mockito, JaCoCo |
+| AI assistant | 199 | pytest, pytest-asyncio |
+| Customer support | 33 | pytest |
+| Customer site | 12 | Vitest, React Testing Library |
+| Staff console | 5 | Vitest |
+| AI behaviour | 30 + 42 held-out + 13 grounding cases | [evaluation harness](evaluation/README.md) |
+| Security | 30 HTTP checks | [security_checks.py](evaluation/security_checks.py) |
+
+## Project structure
 
 ```plaintext
 fund-marketplace/
-├── backend-java-service/           # Java Spring Cloud Microservices
-│   ├── backend-gateway/            # API Gateway
-│   ├── backend-user-service/       # User & Auth Service
-│   ├── backend-order-service/      # Order Processing
-│   ├── backend-product-service/    # Product Manage
-│   ├── backend-mcp-service/        # Mcp Service
-│   └── ...
-├── backend-ai-agent-service/       # Python AI Agent (LangGraph + RAG)
-├── backend-customer-support-service/ # Python Customer Support (WebSocket)
-├── frontend-admin/                 # Admin Dashboard Frontend
-├── frontend-client/                # User Client Frontend
-├── config-repo/                    # Centralized Configuration (Spring Cloud Config)
-└── docker-compose.yml              # Container Orchestration
+├── backend-java-service/             # Spring Cloud services, gateway, MCP server, config-repo
+├── backend-ai-agent-service/         # LangGraph assistant, RAG, guards, citations
+├── backend-customer-support-service/ # handoff queue and live chat
+├── frontend-client/                  # customer site
+├── frontend-admin/                   # staff console
+├── evaluation/                       # test sets, runner, scorer, results, security checks
+├── docs/adr/                         # architecture decision records
+├── sql-script/                       # schema and demo data, loaded by Docker Compose
+├── scripts/                          # knowledge-base seeding, demo documents
+└── docker-compose.yml
 ```
 
-## 🚀 Quick Start
+## About
 
-### Prerequisites
-- Docker & Docker Compose
-- JDK 21+ (for development)
-- Python 3.11+ (for development)
-- Node.js (for frontend)
+Designed and built end to end by **Mengxia Qiu**: backend services, AI assistant, evaluation, security fixes and both frontends.
+All fund data, customers and documents are synthetic.
 
-### Run Local Development (Mac)
-If you are running the heavy middleware (Databases, Kafka, Redis, etc.) on a remote Server and want to run the application services locally on your Mac for development, use the provided advanced local development script:
+## License
 
-```bash
-# Start all services sequentially with health checks
-./start-local-mac.sh start all
-
-# Check the running status of all local services
-./start-local-mac.sh status
-
-# Stop all local services
-./start-local-mac.sh stop all
-
-# Restart a specific service (e.g., gateway)
-./start-local-mac.sh restart gateway
-```
-
-### Run with Docker Compose
-Deploy the entire system (including middleware) using Docker Compose. If deploying to a remote machine, switch Docker context first (`docker context use <remote-context>`).
-
-```bash
-# 1. Build all service images (first time or after code changes)
-docker compose build
-
-# 2. Start all services in detached mode
-docker compose up -d
-
-# 3. Check status
-docker compose ps
-
-# 4. View logs
-docker compose logs --tail 100 backend-gateway          # Last 100 lines
-docker compose logs -f backend-gateway                  # Follow logs in real-time
-docker compose logs -f backend-gateway frontend-client  # Follow multiple services
-docker compose logs --since 10m backend-gateway         # Last 10 minutes only
-
-# 5. Rebuild and restart specific services after code changes
-docker compose build backend-ai-agent-service frontend-client
-docker compose up -d backend-ai-agent-service frontend-client
-
-# 6. Stop all services
-docker compose down
-
-# 7. Stop and remove all data (volumes)
-docker compose down -v
-```
-
-### Access Points
-
-| Service | Local Dev | Docker (Nginx) |
-|---------|-----------|----------------|
-| **Admin UI** | `http://localhost:3000` | `http://<host>:80` |
-| **Client UI** | `http://localhost:3001` | `http://<host>:81` |
-| **Gateway API** | `http://localhost:9999` | (via Nginx proxy `/api/`) |
-| **Eureka Dashboard** | `http://localhost:8761` | `http://<host>:8761` |
-| **AI Agent API Docs** | `http://localhost:8000/docs` | `http://<host>:8000/docs` |
-| **Support API Docs** | `http://localhost:8002/docs` | `http://<host>:8002/docs` |
-
-> **Note:** In Docker, the frontend is served by Nginx. Admin runs on port 80 and Client on port 81. All API requests are proxied through Nginx to the Gateway, so there is no need to expose the Gateway port directly. In local dev, Vite dev servers run on ports 3000/3001 with built-in proxy rules.
-
-## 👤 About the Author
-
-This project is a personal portfolio piece demonstrating full-stack development capabilities with **Java Spring Cloud**, **Python AI Agents**, and **React**.
-
-## 📄 License
-
-This project is for personal portfolio demonstration purposes.
-
----
-<div align="center">
-    <p>Copyright © 2026 Fund Marketplace. All rights reserved.</p>
-</div>
+[MIT](LICENSE)

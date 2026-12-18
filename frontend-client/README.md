@@ -1,146 +1,44 @@
-# Fund Marketplace Client (Mobile Trading App)
+# Customer site
 
-<div align="center">
+The customer-facing web app: browse funds, trade, follow the portfolio and ask the AI assistant.
+Desktop-first, responsive down to phone width.
 
-[![React](https://img.shields.io/badge/React-19.0.0-blue)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-5.4.10-green)](https://vitejs.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.5.3-blue)](https://www.typescriptlang.org/)
-[![Ant Design Mobile](https://img.shields.io/badge/Ant%20Design%20Mobile-5.38.0-orange)](https://mobile.ant.design/)
+![Portfolio](../docs/images/client-portfolio.png)
 
-</div>
+## Pages
 
-## 📱 Project Overview
+| Route | Page | Notes |
+| --- | --- | --- |
+| `/` | Markets | Performance ranking by period (1W to YTD), all funds with 30-day sparklines, search and type filter |
+| `/fund/:id` | Fund detail | NAV history chart, returns by period, buy and sell panel |
+| `/portfolio` | Portfolio | Totals, holdings with trend and weight, allocation by fund type |
+| `/orders` | Orders | Order history; orders are priced at the next NAV |
+| `/chat` | Assistant | Streaming answers (SSE) with citations, tool progress, starter questions, live handoff to a human agent over WebSocket. `/chat?topic=portfolio\|fund\|orders` opens a new conversation on that topic |
+| `/login`, `/register` | Sign in | JWT access token with silent refresh on 401 |
 
-This is the mobile frontend application for the Fund Marketplace, built with **React + TypeScript + Vite**. It provides a user-friendly interface for investors to browse funds, manage their portfolio, and execute trades, optimized for mobile devices.
+## Stack
 
-## 📸 Application Screens
+React 18, TypeScript, Vite (rolldown), Ant Design 5, ECharts, Zustand (auth state), Axios, react-markdown.
 
-<div align="center">
-  <table>
-    <tr>
-      <td align="center"><strong>Market & Details</strong></td>
-      <td align="center"><strong>Trading & Orders</strong></td>
-      <td align="center"><strong>Portfolio & AI</strong></td>
-    </tr>
-    <tr>
-      <td><img src="../docs/images/client-markets.png" width="200"/></td>
-      <td><img src="../docs/images/client-buy-and-sell.png" width="200"/></td>
-      <td><img src="../docs/images/client-portfolio.png" width="200"/></td>
-    </tr>
-    <tr>
-      <td><img src="../docs/images/client-fund-history.png" width="200"/></td>
-      <td><img src="../docs/images/client-orders.png" width="200"/></td>
-      <td><img src="../docs/images/client-ai-agent.png" width="200"/></td>
-    </tr>
-  </table>
-</div>
-
-## 🛠️ Technology Stack
-
-| Category | Technology | Description |
-|------|------|------|
-| **Framework** | React 19 | Latest React features and hooks |
-| **Language** | TypeScript | Static typing for better code quality |
-| **Build Tool** | Vite 5 | Next generation frontend tooling |
-| **UI Library** | Ant Design Mobile | Configurable Mobile UI components |
-| **State Management** | Zustand | Small, fast and scalable bearbones state-management |
-| **Routing** | React Router 6 | Client-side routing |
-| **HTTP Client** | Axios | Promise based HTTP client for REST API |
-| **Charting** | ECharts | Interactive financial charts |
-
-## 📂 Project Structure
-
-```
-frontend-client/
-├── src/
-│   ├── api/            # API integration modules
-│   ├── assets/         # Static assets (images, icons)
-│   ├── components/     # Reusable UI components
-│   ├── layouts/        # Page layouts (MainLayout, etc.)
-│   ├── pages/          # Application pages (Markets, Portfolio, etc.)
-│   ├── router/         # Route definitions
-│   ├── store/          # Global state management (Zustand)
-│   ├── styles/         # Global styles and CSS variables
-│   ├── types/          # TypeScript type definitions
-│   ├── utils/          # Utility functions (request interceptors, etc.)
-│   ├── App.tsx         # Root component
-│   └── main.tsx        # Entry point
-├── .env                # Environment variables
-├── package.json        # Dependencies
-└── vite.config.ts      # Vite configuration
+```plaintext
+src/
+├── api/        # REST clients (product, asset, order, user)
+├── components/ # TradePanel, FundCard, Sparkline, TrendChart, RequireAuth
+├── hooks/      # fund histories, count-up animation, breakpoint
+├── layouts/    # top bar and footer
+├── pages/      # Markets, FundDetail, Portfolio, Orders, Chat, Login, Register, Profile
+├── store/      # auth store (Zustand)
+└── utils/      # request (token refresh), number/date formatting, return calculations
 ```
 
-## 🔐 Core Features
-
-*   **User Authentication**: Secure login and registration with JWT support.
-*   **Market Overview**: Browse available funds with real-time performance data.
-*   **Fund Details**: View detailed fund information, including historical net value trends (interactive charts).
-*   **Trading**: Buy and sell funds with a streamlined interface.
-*   **Portfolio Management**: Track asset allocation, total equity, and profit/loss.
-*   **Order History**: View status of past and pending orders.
-*   **Responsive Design**: Optimized for mobile devices using Ant Design Mobile.
-
-## 🚀 Quick Start
-
-### Prerequisites
-*   Node.js >= 16
-*   npm or yarn
-
-### Installation & Run
+## Develop
 
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Start development server (Default port 5173)
-npm run dev
-
-# 3. Build for production
+npm run dev     # http://localhost:3001, proxies /api to the gateway on :9999
+npm test        # Vitest: 12 tests (formatting, returns, auth store, fund card)
 npm run build
-
-# 4. Preview production build
-npm run preview
 ```
 
-### Environment Configuration (.env)
-
-Create a `.env` file in the root directory of this module:
-
-```ini
-VITE_API_BASE_URL=http://localhost:9999  # Backend API Address
-```
-
-## 🧪 Unit Testing
-
-The frontend client utilizes **Vitest** combined with **React Testing Library** for rigorous unit and component integration testing. 
-
-### Running Tests
-To run the standard test suite:
-
-```bash
-npm run test
-```
-
-### Coverage Reports
-The application is fully instrumented to collect branch, line, and function coverage metrics. We maintain a passing baseline testing UI components, Zustand stores, and routing guards.
-
-- **`frontend-client`**: **100% Tests Passing** 🟢 (7/7 Suites).
-
-To generate the coverage report:
-
-```bash
-npm run test:coverage
-```
-
-## 🎨 Styling
-
-The project uses standard CSS with CSS variables for theming. Global styles are defined in `src/styles/variables.css`.
-
-## 📄 License
-
-This project is for personal portfolio demonstration purposes.
-
----
-<div align="center">
-    <p>Copyright © 2026 Fund Marketplace. All rights reserved.</p>
-</div>
+In Docker Compose the app is built and served by Nginx on http://localhost:8091, which proxies API and WebSocket
+traffic to the gateway.
