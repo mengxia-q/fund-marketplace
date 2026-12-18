@@ -16,6 +16,7 @@ from app.api.session_routes import router as session_router
 
 from app.api.history_routes import router as history_router
 from app.api.user_routes import router as user_router
+from app.api.assist_routes import router as assist_router
 
 from app.middleware import log_middleware
 
@@ -51,6 +52,7 @@ app.include_router(upload_router, prefix="/api/v1")
 app.include_router(session_router, prefix="/api/v1")
 app.include_router(history_router, prefix="/api/v1")
 app.include_router(user_router, prefix="/api/v1")
+app.include_router(assist_router, prefix="/api/v1")
 
 # Dev entrypoint
 if __name__ == "__main__":

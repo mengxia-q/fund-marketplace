@@ -8,6 +8,8 @@ from langchain_core.load import dumpd
 from langchain_core.runnables import Runnable, RunnableConfig
 from langchain_core.messages import HumanMessage
 
+from app.agents.basic_agent import message_text
+
 
 async def invoke_agent(agent: Runnable, query: str, session_id: str, user_id: str = "unknown") -> str:
     """
@@ -16,12 +18,13 @@ async def invoke_agent(agent: Runnable, query: str, session_id: str, user_id: st
     logger.info(f"Non-stream call [session={session_id}] query='{query}'")
 
     config: RunnableConfig = {"configurable": {"thread_id": session_id, "user_id": user_id}}
-    final_state = await agent.ainvoke({"messages": [HumanMessage(content=query)]}, config)
+    # user_id is also part of the graph state (the streaming path already sets it)
+    final_state = await agent.ainvoke({"messages": [HumanMessage(content=query)], "user_id": user_id}, config)
 
     for message in reversed(final_state["messages"]):
         if isinstance(message, AIMessage):
             logger.success(f"Got non-stream response [session={session_id}]")
-            return message.content
+            return message_text(message)
 
     raise ValueError("Agent did not produce a valid AI response.")
 
@@ -96,15 +99,31 @@ def _extract_delta_from_data(data: dict) -> str | None:
 
 
 
+# A chat turn that has not finished after this long is ended with an apology instead of hanging.
+STREAM_TIMEOUT_S = 120
+FALLBACK_TEXT = ("Sorry, I could not complete that request right now. Please try again, "
+                 "or ask to talk to a human agent.")
+
+
+# Graph nodes whose output is the answer the customer sees.
+ANSWER_NODES = ("generator", "general_chat")
+
+
+def _delta_event(text: str) -> str:
+    return f"event: on_chat_model_stream\ndata: {json.dumps({'delta': text})}\n\n"
+
+
 async def astream_agent_events(
     agent: Runnable, query: str, session_id: str, user_id: str = None
 ) -> AsyncGenerator[str, None]:
     """
     Streams events from the agent, carefully filtering for frontend-relevant information.
 
-    - Streams `delta` content only from the `generator` node.
-    - Streams `tool` start events to show activity.
-    - Ignores all other intermediate node outputs.
+    - The answer is sent once, complete, after the answer node has checked it (advice wording,
+      portfolio totals, citation numbers; see app/agents/answer_checks.py). Model tokens are not
+      forwarded, so the customer never sees text that has not been checked.
+    - While the answer is being written and checked, a `checking` event lets the client say so.
+    - `tool` start events show what the assistant is looking up; other steps send `processing`.
     """
     logger.info(f"Streaming events call [session={session_id}] query='{query}'")
     config: RunnableConfig = {"configurable": {"thread_id": session_id, "user_id": user_id}}
@@ -131,9 +150,20 @@ async def astream_agent_events(
 
     # Start producer task
     producer_task = asyncio.create_task(event_producer())
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + STREAM_TIMEOUT_S
+    streamed_text = False   # did any answer text reach the client?
+    final_answer = ""       # last output of the answer nodes
+    checking_sent = False
 
     try:
         while True:
+            if loop.time() > deadline:
+                logger.error(f"Stream timed out after {STREAM_TIMEOUT_S}s [session={session_id}]")
+                if not handoff_triggered:
+                    yield _delta_event(FALLBACK_TEXT)
+                    streamed_text = True
+                break
             try:
                 # Wait for the next event from queue with a timeout
                 # This does NOT cancel the producer task on timeout
@@ -144,6 +174,24 @@ async def astream_agent_events(
                 if isinstance(payload, Exception):
                     logger.error(f"Stream error received: {payload}")
                     break
+
+                # The answer node started: the answer is being written and checked.
+                if (payload.get("event") == "on_chain_start" and payload.get("name") in ANSWER_NODES
+                        and not checking_sent and not handoff_triggered):
+                    checking_sent = True
+                    yield f"event: checking\ndata: {json.dumps({'checking': True})}\n\n"
+                    continue
+
+                # The answer node finished, checks included: send the answer, complete.
+                if payload.get("event") == "on_chain_end" and payload.get("name") in ANSWER_NODES:
+                    output = (payload.get("data") or {}).get("output") or {}
+                    messages = output.get("messages") if isinstance(output, dict) else None
+                    if messages:
+                        final_answer = message_text(messages[-1])
+                        if final_answer.strip() and not handoff_triggered:
+                            yield _delta_event(final_answer)
+                            streamed_text = True
+                    continue
                 
                 event = payload
                 event_name = event.get("event", "")
@@ -167,11 +215,9 @@ async def astream_agent_events(
                 # Only listen to model stream events to avoid duplication from chain stream events
                 is_target_event = event_name == "on_chat_model_stream"
                 
-                if is_target_node and is_target_event and not handoff_triggered:
-                    delta = _extract_delta_from_data(data)
-
-                    if delta:
-                        sse_data["delta"] = delta
+                if is_target_node and is_target_event:
+                    # Unchecked model tokens: not forwarded (the checked answer is sent at node end).
+                    continue
 
                 # 2. If a tool is starting, send that information.
                 elif event_name == "on_tool_start":
@@ -221,4 +267,7 @@ async def astream_agent_events(
         # Ensure producer task is cancelled if we exit early
         if not producer_task.done():
             producer_task.cancel()
+        # Never end a turn with an empty reply: send the answer node's output, or an apology.
+        if not streamed_text and not handoff_triggered:
+            yield _delta_event(final_answer or FALLBACK_TEXT)
         yield "event: end\ndata: {}\n\n"
