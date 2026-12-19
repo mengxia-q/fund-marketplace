@@ -18,7 +18,9 @@ that answers customers' questions about their own account and the funds on sale 
 The assistant was built, measured and hardened the way a production feature would be: a fixed evaluation set,
 security tests, before/after evidence for every fix, and architecture decision records.
 
-![Customer portfolio](docs/images/client-portfolio.png)
+![Demo: a customer asks about their portfolio and the market, is declined investment advice and is handed to a support agent, who sees the AI summary, the customer's mood and their account](docs/images/demo.gif)
+
+<sub>Recorded on a local `docker compose` install with the shipped demo data. Customer site, then the staff console's support inbox. Sped up about 2x.</sub>
 
 ## What the AI assistant does
 
