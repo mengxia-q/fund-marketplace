@@ -6,7 +6,7 @@ Docker Compose mounts these folders into the database containers' `docker-entryp
 
 | File | Database | Contents |
 | --- | --- | --- |
-| `mysql/01-schema.sql` | MySQL `fund_market` | Customers, staff accounts and roles (RBAC), fund products, NAV history, orders, holdings, scheduled jobs |
+| `mysql/01-schema.sql` | MySQL `fund_market` | Customers, staff accounts and roles (RBAC), fund products, NAV history, orders, holdings, scheduled jobs, market index closes (filled from FRED at runtime, empty in the dump) |
 | `mysql/02-seed.sql` | MySQL `fund_market` | Synthetic demo data: 15 funds with daily NAVs up to 2026-12-16, 11 customers with holdings and order history, staff roles and permissions |
 | `postgres/01-schema.sql` | PostgreSQL `financial_agent_db` | AI assistant conversations and messages, LangGraph checkpoints, customer-support sessions and chat history |
 

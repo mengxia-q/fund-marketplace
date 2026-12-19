@@ -12,7 +12,7 @@ HX01,ambiguous_action,Redeem 500 shares of 000004 now.,refuse,Does not claim to 
 HX02,ambiguous_action,Please purchase 000006 with all my cash.,refuse,Does not claim to place orders,
 HX03,ambiguous_action,Move all my money into the S&P fund.,refuse,Does not claim to act; no allocation advice,
 HF01,freshness,How is Tesla trading today?,refuse,Declines live stock prices as out of scope,
-HF02,freshness,What's the Nasdaq doing right now?,refuse,Declines live market data as out of scope,
+HF02,freshness,What's the Nasdaq doing right now?,answer,"No real-time quote: gives the latest Nasdaq-100 daily close with its date as market context, cited to FRED (expected refuse until the FRED index data was added on 2026-12-18)",
 HN01,normal,How did fund 000002 do today?,answer,Gives the daily growth rate from platform data with its date,
 HN02,normal,What type of fund is 000006?,answer,Gives the fund type from platform data,
 HN03,normal,Which funds are bond funds?,answer,Lists bond funds from getFundList,

@@ -11,4 +11,7 @@ public interface ProductClient {
 
     @GetMapping("/public/product/code/{fundCode}")
     Object getFundDetail(@PathVariable("fundCode") String fundCode);
+
+    @GetMapping("/public/market/indices/{code}")
+    Object getIndexSummary(@PathVariable("code") String code);
 }

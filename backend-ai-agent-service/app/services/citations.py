@@ -31,6 +31,7 @@ _PLATFORM_LABELS = {
     "getUserAssets": "Your account holdings, platform data",
     "getFundDetail": "Fund details, platform data",
     "getFundList": "Fund list, platform data",
+    "getIndexLevel": "Market index daily close, FRED (Federal Reserve Bank of St. Louis)",
     "get_user_profile": "Your profile, platform data",
     "recall_memories": "Your saved preferences",
 }

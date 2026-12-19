@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Component
@@ -23,42 +24,67 @@ public class TaskSchedulerInitializer implements CommandLineRunner {
     @Autowired
     private TaskServiceFeignClient taskServiceFeignClient;
 
-    @Override
-    public void run(String... args) throws Exception {
-        logger.info("Initializing and scheduling tasks from database...");
-        
-        List<ScheduledTask> tasks = scheduledTaskMapper.findAll();
-        List<ScheduledTask> activeTasks = tasks.stream()
-                .filter(t -> "ACTIVE".equals(t.getStatus()) || "ACTIVE".equalsIgnoreCase(t.getStatus()))
-                .toList();
+    /** The task service may not be registered in Eureka yet when this service starts. */
+    static final int MAX_ATTEMPTS = 10;
+    static final long RETRY_DELAY_MS = 15_000;
 
+    @Override
+    public void run(String... args) {
+        List<ScheduledTask> activeTasks = scheduledTaskMapper.findAll().stream()
+                .filter(t -> "ACTIVE".equalsIgnoreCase(t.getStatus()))
+                .toList();
         if (activeTasks.isEmpty()) {
             logger.info("No active tasks found in database to schedule.");
             return;
         }
+        // Retry in the background so a slow task service never blocks or fails this service's startup.
+        Thread t = new Thread(() -> scheduleWithRetry(activeTasks, RETRY_DELAY_MS), "task-scheduler-init");
+        t.setDaemon(true);
+        t.start();
+    }
 
-        for (ScheduledTask task : activeTasks) {
-            try {
-                // Check if job already exists in scheduler, and if so, delete it first for clean state
-                logger.info("Scheduling task from database: {}/{} with cron: {}", 
-                    task.getJobGroup(), task.getJobName(), task.getCronExpression());
-                
-                ScheduleJobRequest request = new ScheduleJobRequest();
-                request.setJobName(task.getJobName());
-                request.setJobGroup(task.getJobGroup());
-                request.setCronExpression(task.getCronExpression());
-                request.setKafkaTopic(task.getKafkaTopic());
-                request.setKafkaMessage(task.getKafkaMessage());
-
-                taskServiceFeignClient.scheduleJob(request);
-                logger.info("Successfully scheduled job {}/{} from database on startup", 
-                    task.getJobGroup(), task.getJobName());
-
-            } catch (Exception e) {
-                logger.error("Failed to schedule job {}/{} on startup", task.getJobGroup(), task.getJobName(), e);
+    /** Schedules every task, retrying the ones that failed. Returns the tasks still not scheduled. */
+    List<ScheduledTask> scheduleWithRetry(List<ScheduledTask> tasks, long delayMs) {
+        List<ScheduledTask> pending = new ArrayList<>(tasks);
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS && !pending.isEmpty(); attempt++) {
+            if (attempt > 1) {
+                try {
+                    Thread.sleep(delayMs);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
             }
+            List<ScheduledTask> failed = new ArrayList<>();
+            for (ScheduledTask task : pending) {
+                try {
+                    taskServiceFeignClient.scheduleJob(toRequest(task));
+                    logger.info("Scheduled job {}/{} with cron {}", task.getJobGroup(), task.getJobName(),
+                            task.getCronExpression());
+                } catch (Exception e) {
+                    failed.add(task);
+                    logger.warn("Scheduling job {}/{} failed (attempt {}/{}): {}", task.getJobGroup(),
+                            task.getJobName(), attempt, MAX_ATTEMPTS, e.getMessage());
+                }
+            }
+            pending = failed;
         }
-        logger.info("Task scheduling initialization complete. Total tasks: {} Active tasks: {}", 
-            tasks.size(), activeTasks.size());
+        if (pending.isEmpty()) {
+            logger.info("All {} active tasks scheduled.", tasks.size());
+        } else {
+            logger.error("{} tasks could not be scheduled: {}", pending.size(),
+                    pending.stream().map(ScheduledTask::getJobName).toList());
+        }
+        return pending;
+    }
+
+    private static ScheduleJobRequest toRequest(ScheduledTask task) {
+        ScheduleJobRequest request = new ScheduleJobRequest();
+        request.setJobName(task.getJobName());
+        request.setJobGroup(task.getJobGroup());
+        request.setCronExpression(task.getCronExpression());
+        request.setKafkaTopic(task.getKafkaTopic());
+        request.setKafkaMessage(task.getKafkaMessage());
+        return request;
     }
 }

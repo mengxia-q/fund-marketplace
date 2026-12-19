@@ -13487,6 +13487,7 @@ LOCK TABLES `scheduled_task` WRITE;
 INSERT INTO `scheduled_task` VALUES (1,'update-user-assets','asset-tasks','0 0 1 * * ?','TASK_TRIGGER_UPDATE_USER_ASSETS','{\"source\":\"system-init\"}','ACTIVE','2025-11-21 18:47:43','2025-11-21 18:47:43');
 INSERT INTO `scheduled_task` VALUES (2,'update-fund-net-values','product-tasks','0 0 0 * * ?','TASK_TRIGGER_UPDATE_NET_VALUE','{\"source\":\"system-init\"}','ACTIVE','2025-11-21 18:47:43','2025-11-21 18:47:43');
 INSERT INTO `scheduled_task` VALUES (3,'calculate-daily-sales','order-tasks','0 10 0 * * ?','TASK_TRIGGER_SALES_STATS','{\"source\":\"system-init\"}','ACTIVE','2025-11-21 18:47:43','2025-11-21 18:47:43');
+INSERT INTO `scheduled_task` VALUES (4,'update-market-indices','product-tasks','0 0 14 ? * TUE-SAT','TASK_TRIGGER_UPDATE_MARKET_INDEX','{\"source\":\"system-init\"}','ACTIVE','2026-12-18 12:00:00','2026-12-18 12:00:00');
 /*!40000 ALTER TABLE `scheduled_task` ENABLE KEYS */;
 UNLOCK TABLES;
 

@@ -37,3 +37,18 @@ export interface Asset {
     profitLossPercentage: number;
     updateTime?: string;
 }
+
+// Latest daily close of a market index, with changes computed by the product service.
+export interface IndexSummary {
+    indexCode: string;
+    name: string;
+    available: boolean;
+    latestClose?: number;
+    latestDate?: string;
+    changeFromPreviousPct?: number;
+    oneMonthChangePct?: number;
+    yearToDateChangePct?: number;
+    stale?: boolean;
+    summary?: string;
+    source?: string;
+}

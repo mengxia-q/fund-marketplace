@@ -31,7 +31,9 @@ public class TaskSchedulingServiceImpl implements TaskSchedulingService {
                     .withSchedule(CronScheduleBuilder.cronSchedule(request.getCronExpression()))
                     .build();
 
-            scheduler.scheduleJob(jobDetail, trigger);
+            // Replace an existing job of the same name (for example when the admin service restarts and
+            // schedules the tasks from the database again) instead of failing.
+            scheduler.scheduleJob(jobDetail, java.util.Set.of(trigger), true);
             logger.info("Scheduled job {} in group {} with cron expression {}", 
                 request.getJobName(), request.getJobGroup(), request.getCronExpression());
         } catch (SchedulerException e) {

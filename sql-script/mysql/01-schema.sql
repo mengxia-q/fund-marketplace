@@ -46,6 +46,15 @@ CREATE TABLE `fund_net_value_history` (
   UNIQUE KEY `uk_fund_date` (`fund_code`,`value_date`)
 ) ENGINE=InnoDB AUTO_INCREMENT=11446 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `market_index_history`;
+CREATE TABLE `market_index_history` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `index_code` varchar(32) NOT NULL COMMENT 'FRED series id, for example SP500',
+  `value_date` date NOT NULL,
+  `close_value` decimal(14,2) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_index_date` (`index_code`,`value_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Daily index closes from FRED, market context only';
 DROP TABLE IF EXISTS `fund_order`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;

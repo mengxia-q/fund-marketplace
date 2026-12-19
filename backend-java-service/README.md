@@ -10,7 +10,7 @@ This directory contains the Spring Cloud microservices that power the Fund Marke
 | **backend-config-server** | 8888 | Centralized Configuration Server. |
 | **backend-gateway** | 9999 | API Gateway (Entry point). |
 | **backend-user-service** | 8083 | User authentication (JWT) and profile management. |
-| **backend-product-service** | 8085 | Fund product catalog and net value history. |
+| **backend-product-service** | 8085 | Fund product catalog, net value history, and market index closes from FRED. |
 | **backend-order-service** | 8084 | Order processing and transaction management. |
 | **backend-asset-service** | 8082 | User asset calculation and portfolio management. |
 | **backend-task-service** | 8081 | Quartz-based distributed task scheduler. |
@@ -137,6 +137,8 @@ Base Path: `/public/user`
 | GET | `/public/product/{id}` | Get product by ID |
 | GET | `/public/product/code/{fundCode}` | Get product by Fund Code |
 | GET | `/public/product/{fundCode}/history` | Get net value history |
+| GET | `/public/market/indices` | Latest daily close of the S&P 500 and Nasdaq-100 with the change over one day, one month and year to date (FRED; market context only) |
+| GET | `/public/market/indices/{code}` | One index (`SP500`, `NASDAQ100`, or a common name); 404 with the list of available indices otherwise |
 
 **Admin Endpoints** (Requires `fund:edit` or `fund:view` authority)
 
@@ -225,7 +227,8 @@ Internal (service-to-service, not routed by the gateway; requires the `X-Interna
 ### ⚡ Task Service (Port: 8081)
 Base Path: `/api/tasks`
 
-These endpoints are primarily used by the Admin Service or internal systems to control the Quartz scheduler.
+Called by the Admin Service only, to control the Quartz scheduler. Every request needs the internal service
+token (`X-Internal-Token`), because a job can publish to any Kafka topic.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -245,6 +248,7 @@ This service implements the **Model Context Protocol (MCP)**, allowing AI agents
 | `getUserAssets` | Get user's asset holdings and balance. | `userId` (String, required) |
 | `getFundList` | Get list of all available funds. | None |
 | `getFundDetail` | Get detailed info about a specific fund. | `fundCode` (String, required) |
+| `getIndexLevel` | Latest daily close and recent change of a market index (FRED), as context. Unsupported indices return "no data" and the list of available ones. | `indexCode` (String, required) |
 
 **Transport**
 - **Type**: SSE (Server-Sent Events) over WebFlux
@@ -259,6 +263,7 @@ System uses Quartz + Kafka for distributed task scheduling:
 | `update-user-assets` | `asset-tasks` | `0 0 1 * * ?` | 1:00 AM | `TASK_TRIGGER_UPDATE_USER_ASSETS` | Update user asset holdings |
 | `update-fund-net-values` | `product-tasks` | `0 0 0 * * ?` | 00:00 AM | `TASK_TRIGGER_UPDATE_NET_VALUE` | Update fund net values |
 | `calculate-daily-sales` | `order-tasks` | `0 10 0 * * ?` | 00:10 AM | `TASK_TRIGGER_SALES_STATS` | Calculate daily sales stats |
+| `update-market-indices` | `product-tasks` | `0 0 14 ? * TUE-SAT` | 14:00 UTC, Tue-Sat | `TASK_TRIGGER_UPDATE_MARKET_INDEX` | Load new S&P 500 and Nasdaq-100 closes from FRED (needs `FRED_API_KEY`; also runs at startup) |
 
 ### Execution Flow
 ```mermaid

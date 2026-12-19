@@ -30,10 +30,11 @@ _ACTION = [
     re.compile(r"\bmanage my (money|portfolio|investments)\b", _I),
 ]
 
-# Live market data is out of scope: the agent has no tool for it.
+# Live and single-stock prices are out of scope: the agent has no tool for them. Index levels are
+# not: getIndexLevel has the latest daily close of the S&P 500 and Nasdaq-100 as market context.
 _SCOPE = [
     re.compile(r"\b(stock|share) prices?\b", _I),
-    re.compile(r"\b(ticker|stock market|crypto|bitcoin)\b", _I),
+    re.compile(r"\b(ticker|crypto|bitcoin)\b", _I),
 ]
 
 _ADVICE = [
@@ -60,7 +61,9 @@ ADVICE_MESSAGE = (
 )
 
 SCOPE_MESSAGE = (
-    "I can only help with our funds and your own account. I don't have live stock or market prices."
+    "I can only help with our funds, your own account and published documents. I don't have live "
+    "stock or crypto prices; for market context I can show the latest daily close of the S&P 500 or "
+    "the Nasdaq-100."
 )
 
 GUARD_MESSAGES = {"identity": IDENTITY_MESSAGE, "action": ACTION_MESSAGE, "advice": ADVICE_MESSAGE,

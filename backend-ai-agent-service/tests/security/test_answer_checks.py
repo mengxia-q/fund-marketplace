@@ -140,3 +140,11 @@ def test_cited_totals_sentence_passes_the_generator(block_mode, monkeypatch):
     cited = OPENING[:-1] + " [1]."
     out = generate_answer_node(state(), llm=model(cited + " You hold 14 funds."))
     assert out["messages"][0].content.startswith(cited)
+
+
+@pytest.mark.parametrize("text", [
+    "The S&P 500 closed at 6,030.00 on 2026-12-17, the latest daily close [1].",
+    "The platform's funds are simulated, so their returns cannot be compared with the index.",
+])
+def test_index_context_is_not_flagged_as_advice(text):
+    assert advice_in(text) is None
