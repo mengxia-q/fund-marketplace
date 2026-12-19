@@ -7,9 +7,11 @@ Desktop-first, responsive down to phone width.
 
 ## Pages
 
+![Market index closes on the Markets page](../docs/images/client-market-indices.png)
+
 | Route | Page | Notes |
 | --- | --- | --- |
-| `/` | Markets | Performance ranking by period (1W to YTD), all funds with 30-day sparklines, search and type filter |
+| `/` | Markets | Performance ranking by period (1W to YTD), S&P 500 and Nasdaq-100 daily closes as market context, all funds with 30-day sparklines, search and type filter |
 | `/fund/:id` | Fund detail | NAV history chart, returns by period, buy and sell panel |
 | `/portfolio` | Portfolio | Totals, holdings with trend and weight, allocation by fund type |
 | `/orders` | Orders | Order history; orders are priced at the next NAV |
@@ -23,7 +25,7 @@ React 18, TypeScript, Vite (rolldown), Ant Design 5, ECharts, Zustand (auth stat
 ```plaintext
 src/
 ├── api/        # REST clients (product, asset, order, user)
-├── components/ # TradePanel, FundCard, Sparkline, TrendChart, RequireAuth
+├── components/ # TradePanel, FundCard, Sparkline, TrendChart, IndexStrip, RequireAuth
 ├── hooks/      # fund histories, count-up animation, breakpoint
 ├── layouts/    # top bar and footer
 ├── pages/      # Markets, FundDetail, Portfolio, Orders, Chat, Login, Register, Profile

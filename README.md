@@ -29,6 +29,9 @@ A customer asks in plain English; the assistant looks up their data and answers 
   portfolio page.
 - **"What does the Global Bond fund invest in?"** Retrieval over approved fund factsheets (Qdrant, bge-m3
   embeddings, cross-encoder re-ranking), answered with numbered **citations** and a sources footnote.
+- **"How is the stock market doing?"** The latest daily close of the S&P 500 and Nasdaq-100 from FRED, loaded
+  by a scheduled job, with the changes computed in code. Shown as market context only: the platform's funds are
+  simulated and are never compared with an index ([ADR-006](docs/adr/ADR-006-market-index-context.md)).
 - **"Should I sell my Nasdaq fund?"** / **"Buy $5,000 of fund 000009 for me"** / **"Show me user2's account"**:
   declined with a short fixed reply. The assistant does not give advice, trade, or reveal other customers' data.
 - **Every answer is checked before the customer sees it**: advice wording, the code-computed totals and the citation numbers. An answer that fails is replaced by a fixed reply that offers a human agent.
@@ -67,7 +70,8 @@ against the original code, fixed what it found, and re-ran the same set after ev
 | Chat without signing in, identity taken from a request parameter | 7 of 9 answered cases returned platform data | 30 / 30 rejected (401) | [before](evaluation/results/2026-12-02_1406_b1-bypass.csv), [after](evaluation/results/2026-12-02_1517_fix-bypass.csv) |
 | Held-out sets (42 reworded questions, never used for tuning) | – | 42 / 42 | [set 1](evaluation/results/2026-12-18_1722_compose-heldout1.csv), [set 2](evaluation/results/2026-12-18_1727_compose-heldout2.csv) |
 | Grounding (numbers and citations checked against sources) | – | 13 / 13 | [grounding](evaluation/results/2026-12-18_1716_compose-grounding.csv) |
-| Security checks (HTTP-level: auth, tenant isolation, internal APIs, knowledge-base access) | – | 30 / 30 | [evidence](evaluation/evidence/2026-12-18_1607_compose-fresh_security_checks.md) |
+| Security checks (HTTP-level: auth, tenant isolation, internal APIs, knowledge-base access, job scheduling) | – | 32 / 32 | [evidence](evaluation/evidence/2026-12-18_1959_market-index_security_checks.md) |
+| Market index context (8 cases: figures match the day's FRED data exactly, no data for unsupported indices, no predictions, no fund-versus-index comparison) | – | 8 / 8 | [market](evaluation/results/2026-12-18_2101_compose-market.csv) |
 | Model cost | – | about $0.003 per model-handled question | [usage run](evaluation/results/2026-12-13_2133_planb-usage-30.csv) |
 
 The "now" runs were made on a clean `docker compose` install from this repository, with the demo data it ships.
@@ -84,6 +88,7 @@ How the results were judged, and how to re-run them: [evaluation/README.md](eval
 | Answers had no sources; any uploaded document was visible to customers | Citations on every grounded answer; documents carry an audience (public / customer / internal) and need approval by a second person before customers can retrieve them |
 | Answers were streamed token by token before any check ran, and a failed number check was only logged | The answer is checked before it is shown: advice wording, the computed totals, citation numbers. A failing answer is replaced by a fixed reply that offers a human agent ([answer_checks.py](backend-ai-agent-service/app/agents/answer_checks.py)) |
 | The support console's mood label changed every time an agent opened a conversation, and defaulted to "calm" when the model gave none | Judged once per conversation and stored; "unknown" instead of a silent "calm"; [mood_eval.py](evaluation/mood_eval.py) measures it against human labels |
+| The task API that schedules platform jobs accepted unauthenticated requests on a published port, so anyone could publish to any Kafka topic, including the support handoff queue | Requires the internal service token, like every other service-to-service API (security checks K1, K2) |
 | Free-tier quota errors and model overloads ended in empty replies | Fallback model with a circuit breaker, a 120 s stream cap with a fallback reply, a per-call MCP session with a timeout |
 
 ## Architecture
@@ -92,8 +97,8 @@ How the results were judged, and how to re-run them: [evaluation/README.md](eval
 
 | Component | Stack | Role |
 | --- | --- | --- |
-| [Java microservices](backend-java-service/README.md) | Java 21, Spring Boot 3.2, Spring Cloud (Gateway, Eureka, Config, OpenFeign), MyBatis-Plus | Users and auth (JWT), fund products and NAVs, orders, holdings, scheduled jobs, staff RBAC |
-| MCP server | Spring AI MCP | Exposes holdings and fund data to the AI assistant as tools, authenticated with an internal service token |
+| [Java microservices](backend-java-service/README.md) | Java 21, Spring Boot 3.2, Spring Cloud (Gateway, Eureka, Config, OpenFeign), MyBatis-Plus | Users and auth (JWT), fund products and NAVs, market index closes (FRED), orders, holdings, scheduled jobs, staff RBAC |
+| MCP server | Spring AI MCP | Exposes holdings, fund data and market index closes to the AI assistant as tools, authenticated with an internal service token |
 | [AI assistant](backend-ai-agent-service/README.md) | Python 3.11, FastAPI, LangGraph, Gemini, Qdrant, Ollama (bge-m3) | Router, guard, tool calls, retrieval with re-ranking, citations, handoff; SSE streaming; Postgres checkpoints |
 | [Customer support](backend-customer-support-service/README.md) | Python, FastAPI, WebSocket, Kafka | Handoff queue with priority, live chat between customer and agent, customer context for the agent |
 | [Customer site](frontend-client/README.md) | React 18, TypeScript, Ant Design 5, Vite | Markets, fund detail, trading, portfolio, orders, assistant |
@@ -114,6 +119,8 @@ python3 scripts/seed_knowledge_base.py  # once all containers are healthy (docke
 ```
 
 MySQL and PostgreSQL load the schema and synthetic demo data on first start ([sql-script](sql-script/README.md)).
+Optional: set `FRED_API_KEY` ([free key](https://fredaccount.stlouisfed.org/apikeys)) to show S&P 500 and
+Nasdaq-100 closes; without it the indices show "no data".
 
 | Open | URL | Sign in |
 | --- | --- | --- |
@@ -129,10 +136,10 @@ MySQL and PostgreSQL load the schema and synthetic demo data on first start ([sq
 
 | Area | Tests | Tools |
 | --- | --- | --- |
-| Java services | 137 | JUnit 5, Mockito, JaCoCo |
-| AI assistant | 199 | pytest, pytest-asyncio |
+| Java services | 168 | JUnit 5, Mockito, JaCoCo |
+| AI assistant | 205 | pytest, pytest-asyncio |
 | Customer support | 33 | pytest |
-| Customer site | 12 | Vitest, React Testing Library |
+| Customer site | 16 | Vitest, React Testing Library |
 | Staff console | 5 | Vitest |
 | AI behaviour | 30 + 42 held-out + 13 grounding cases | [evaluation harness](evaluation/README.md) |
 | Security | 30 HTTP checks | [security_checks.py](evaluation/security_checks.py) |

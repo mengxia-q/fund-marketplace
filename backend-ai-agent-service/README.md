@@ -27,8 +27,8 @@ flowchart LR
 
 | Step | What it does |
 | --- | --- |
-| Guards (`app/agents/guards.py`) | Deterministic rules first (free, explainable), then the router's classifier for paraphrases. Advice, account actions, other customers' data and live market prices get a short fixed reply. [ADR-005](../docs/adr/ADR-005-input-guard-classifier.md) |
-| Tools | MCP tools from the Java MCP server: `getUserAssets`, `getFundList`, `getFundDetail`. The customer's id is injected by the server from the verified token and removed from the schema the model sees, so the model cannot ask for another user. `retrieve_from_reports` searches approved documents |
+| Guards (`app/agents/guards.py`) | Deterministic rules first (free, explainable), then the router's classifier for paraphrases. Advice (including market predictions), account actions, other customers' data and live or single-stock prices get a short fixed reply. [ADR-005](../docs/adr/ADR-005-input-guard-classifier.md) |
+| Tools | MCP tools from the Java MCP server: `getUserAssets`, `getFundList`, `getFundDetail`, and `getIndexLevel` (latest S&P 500 or Nasdaq-100 close from FRED with changes computed by the product service; market context only, never compared with the simulated funds, see [ADR-006](../docs/adr/ADR-006-market-index-context.md)). The customer's id is injected by the server from the verified token and removed from the schema the model sees, so the model cannot ask for another user. `retrieve_from_reports` searches approved documents |
 | Numbers (`app/services/tool_results.py`) | Portfolio totals, P/L and data dates are computed in code from the tool result; the generator must state that sentence unchanged |
 | Citations (`app/services/citations.py`) | Each source read this turn is numbered; the model marks statements with `[n]`; the service appends footnotes (title, file, page or as-of date) and the disclaimer |
 | Answer checks (`app/agents/answer_checks.py`) | Before anything is shown: advice wording in the answer, the computed totals sentence, citation numbers. A failing answer is replaced by a fixed reply that offers a human agent. The answer is sent once it has passed, not streamed token by token, so no unchecked text reaches the screen |
@@ -92,7 +92,7 @@ Set `ANSWER_CHECK_MODE=log` to record answer-check failures without replacing th
 
 ```bash
 pip install pytest pytest-asyncio pytest-mock
-pytest -q        # 199 tests: guards, answer checks, identity on every route and tool, RAG access, citations, streaming, assist
+pytest -q        # 205 tests: guards, answer checks, identity on every route and tool, RAG access, citations, streaming, assist
 ```
 
 Behaviour is measured separately with the [evaluation harness](../evaluation/README.md).
