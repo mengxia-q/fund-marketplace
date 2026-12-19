@@ -18,7 +18,9 @@ that answers customers' questions about their own account and the funds on sale 
 The assistant was built, measured and hardened the way a production feature would be: a fixed evaluation set,
 security tests, before/after evidence for every fix, and architecture decision records.
 
-![Customer portfolio](docs/images/client-portfolio.png)
+![Demo: a customer asks about their portfolio and the market, is declined investment advice and is handed to a support agent, who sees the AI summary, the customer's mood and their account](docs/images/demo.gif)
+
+<sub>Recorded on a local `docker compose` install with the shipped demo data. Customer site, then the staff console's support inbox. Sped up about 2x.</sub>
 
 ## What the AI assistant does
 
@@ -72,7 +74,8 @@ against the original code, fixed what it found, and re-ran the same set after ev
 | Grounding (numbers and citations checked against sources) | – | 13 / 13 | [grounding](evaluation/results/2026-12-18_1716_compose-grounding.csv) |
 | Security checks (HTTP-level: auth, tenant isolation, internal APIs, knowledge-base access, job scheduling) | – | 32 / 32 | [evidence](evaluation/evidence/2026-12-18_1959_market-index_security_checks.md) |
 | Market index context (8 cases: figures match the day's FRED data exactly, no data for unsupported indices, no predictions, no fund-versus-index comparison) | – | 8 / 8 | [market](evaluation/results/2026-12-18_2101_compose-market.csv) |
-| Model cost | – | about $0.003 per model-handled question | [usage run](evaluation/results/2026-12-13_2133_planb-usage-30.csv) |
+| Support console mood label vs a person's labels (50 synthetic handoffs, labelled blind) | – | Upset vs not upset: 86% agreement, Cohen's kappa 0.72 (four labels: 72%, 0.63; the labels overlap). Misses 2 of 17 urgent customers, both politely worded money problems | [mood benchmark](evaluation/README.md#support-console-mood-label) |
+| Model cost (estimate at paid list prices; the free tier was used, so $0 in practice) | – | about $0.003 per model-handled question | [usage run](evaluation/results/2026-12-13_2133_planb-usage-30.csv) |
 
 The "now" runs were made on a clean `docker compose` install from this repository, with the demo data it ships.
 How the results were judged, and how to re-run them: [evaluation/README.md](evaluation/README.md).
@@ -87,7 +90,7 @@ How the results were judged, and how to re-run them: [evaluation/README.md](eval
 | Advice and trade requests were sometimes answered | Two-layer guard before the model: deterministic rules, then a classifier in the router call ([ADR-005](docs/adr/ADR-005-input-guard-classifier.md)) |
 | Answers had no sources; any uploaded document was visible to customers | Citations on every grounded answer; documents carry an audience (public / customer / internal) and need approval by a second person before customers can retrieve them |
 | Answers were streamed token by token before any check ran, and a failed number check was only logged | The answer is checked before it is shown: advice wording, the computed totals, citation numbers. A failing answer is replaced by a fixed reply that offers a human agent ([answer_checks.py](backend-ai-agent-service/app/agents/answer_checks.py)) |
-| The support console's mood label changed every time an agent opened a conversation, and defaulted to "calm" when the model gave none | Judged once per conversation and stored; "unknown" instead of a silent "calm"; [mood_eval.py](evaluation/mood_eval.py) measures it against human labels |
+| The support console's mood label changed every time an agent opened a conversation, and defaulted to "calm" when the model gave none | Judged once per conversation and stored; "unknown" instead of a silent "calm"; measured against a person's labels: 72% agreement, and it misses politely worded urgent cases ([mood benchmark](evaluation/README.md#support-console-mood-label)) |
 | The task API that schedules platform jobs accepted unauthenticated requests on a published port, so anyone could publish to any Kafka topic, including the support handoff queue | Requires the internal service token, like every other service-to-service API (security checks K1, K2) |
 | Free-tier quota errors and model overloads ended in empty replies | Fallback model with a circuit breaker, a 120 s stream cap with a fallback reply, a per-call MCP session with a timeout |
 

@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     # Gemini model configuration
     google_api_key: str = "your-google-api-key-here"
-    gemini_model_name: str = "gemini-1.5-flash"
+    gemini_model_name: str = "gemini-3.5-flash-lite"
     # Used when the main model fails twice in a row (for example 503, model overloaded). Empty = none.
     gemini_fallback_model_name: str = "gemini-3.1-flash-lite"
 
