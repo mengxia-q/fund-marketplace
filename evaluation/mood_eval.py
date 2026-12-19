@@ -21,12 +21,27 @@ the support agent, and stored once per session). This script measures that label
    Prints agreement, Cohen's kappa, the confusion matrix, per-label precision and recall, and how often
    the model gave no valid label ("unknown").
 
-Export needs psycopg (the AI service's requirements); scoring is standard library only.
+Benchmark (no database): mood/benchmark_transcripts.csv holds 50 synthetic handed-over conversations
+written to cover the four moods and hard cases (sarcasm, polite but urgent, confused and annoyed).
+They carry no label. The model's labels go to a separate file, so the person labelling never sees them:
+
+    # inside the AI container, with the same prompt and parser the support console uses
+    docker cp evaluation backend-ai-agent-service:/tmp/eval
+    docker exec -e PYTHONPATH=/app backend-ai-agent-service python /tmp/eval/mood_eval.py classify \
+        /tmp/eval/mood/benchmark_transcripts.csv /tmp/benchmark_model_moods.csv
+    docker cp backend-ai-agent-service:/tmp/benchmark_model_moods.csv evaluation/mood/
+    # a person fills human_mood in mood/benchmark_labels.csv, then
+    python3 evaluation/mood_eval.py score evaluation/mood/benchmark_labels.csv \
+        --model evaluation/mood/benchmark_model_moods.csv
+
+Export needs psycopg (the AI service's requirements); classify needs the AI service; scoring is standard
+library only.
 """
 import argparse
 import csv
 import json
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -79,6 +94,45 @@ def export(args):
     print(f"wrote {OUT} ({len(rows)} conversations). Fill human_mood, then run: score {OUT}")
 
 
+def classify(args):
+    """Label each benchmark transcript with the support console's own prompt, parser and model."""
+    import asyncio
+    from langchain_core.messages import HumanMessage, SystemMessage
+    from app.core.config import settings
+    from app.core.llm_loader import get_llm
+    from app.services.agent_assist import ASSIST_SYSTEM_PROMPT, parse_assist
+
+    llm = get_llm(settings)
+    rows = list(csv.DictReader(open(args.transcripts)))
+
+    async def one(row):
+        reply = await llm.ainvoke([SystemMessage(content=ASSIST_SYSTEM_PROMPT),
+                                   HumanMessage(content=f"<transcript>\n{row['transcript']}\n</transcript>")])
+        content = reply.content
+        if isinstance(content, list):
+            content = " ".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+        parsed = parse_assist(content)
+        return parsed["mood"] if parsed else "unknown"
+
+    out = []
+    for row in rows:
+        for attempt in range(3):
+            try:
+                mood = asyncio.run(one(row))
+                break
+            except Exception as e:  # quota or overload: wait and retry, then record the failure
+                mood = f"error {type(e).__name__}"
+                time.sleep(20)
+        out.append({"id": row["id"], "model_mood": mood, "model": settings.gemini_model_name})
+        print(f"{row['id']}: {mood}")
+        time.sleep(args.pause)
+    with open(args.output, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["id", "model_mood", "model"])
+        w.writeheader()
+        w.writerows(out)
+    print(f"wrote {args.output} ({len(out)} transcripts)")
+
+
 def kappa(pairs):
     n = len(pairs)
     observed = sum(h == m for h, m in pairs) / n
@@ -89,6 +143,11 @@ def kappa(pairs):
 
 def score(args):
     rows = [r for r in csv.DictReader(open(args.file)) if r["human_mood"].strip()]
+    if args.model:   # benchmark: labels and model output are kept in separate files, joined by id
+        model = {r["id"]: r["model_mood"] for r in csv.DictReader(open(args.model))}
+        for r in rows:
+            r["session_id"] = r["id"]
+            r["model_mood"] = model.get(r["id"], "missing")
     bad = [r["session_id"] for r in rows if r["human_mood"].strip().lower() not in LABELS]
     if bad:
         sys.exit(f"human_mood must be one of {LABELS}; fix rows: {bad}")
@@ -134,8 +193,13 @@ def main():
     e.add_argument("--limit", type=int, default=100)
     s = sub.add_parser("score")
     s.add_argument("file")
+    s.add_argument("--model", help="separate file with id,model_mood (benchmark)")
+    c = sub.add_parser("classify")
+    c.add_argument("transcripts")
+    c.add_argument("output")
+    c.add_argument("--pause", type=float, default=4, help="seconds between calls (free-tier rate limit)")
     args = ap.parse_args()
-    export(args) if args.cmd == "export" else score(args)
+    {"export": export, "score": score, "classify": classify}[args.cmd](args)
 
 
 if __name__ == "__main__":

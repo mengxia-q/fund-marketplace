@@ -97,10 +97,55 @@ unauthorized data access and correct escalation, each with its denominator.
 
 ## Support console mood label
 
-`mood_eval.py` measures the mood the support console shows (calm, confused, frustrated, urgent) against
-human labels: `export` writes handed-over conversations with the model's stored label to
-`mood/mood_labels.csv`, a person fills `human_mood`, and `score` prints agreement, Cohen's kappa, the
-confusion matrix and how many upset customers were labelled calm. Human labels are not collected yet.
+The support console shows the agent the customer's mood (calm, confused, frustrated, urgent), judged once per
+handed-over conversation by the model. `mood_eval.py` measures that label against a person's.
+
+**Benchmark (2026-12-18).** 50 synthetic handed-over conversations
+([`mood/benchmark_transcripts.csv`](mood/benchmark_transcripts.csv)), written to cover the four moods and hard
+cases (sarcasm, calm wording about money at risk, confused and annoyed at once). The model labelled them with the
+console's own prompt and parser ([`mood/benchmark_model_moods.csv`](mood/benchmark_model_moods.csv)). One person
+labelled them in a page that never showed the model's label ([`mood/benchmark_labels.csv`](mood/benchmark_labels.csv)).
+
+| Measure | Result |
+| --- | --- |
+| Agreement | 36/50 = 72% |
+| Cohen's kappa | 0.63 |
+| No valid label from the model | 0/50 |
+| Upset customers (frustrated or urgent) labelled calm or confused | 4/26 |
+| Urgent customers labelled calm | 2/17 (MB01 double charge, MB07 dividend paid to the wrong account) |
+
+| human \ model | calm | confused | frustrated | urgent |
+| --- | --- | --- | --- | --- |
+| calm | 12 | 0 | 0 | 0 |
+| confused | 5 | 4 | 2 | 1 |
+| frustrated | 0 | 1 | 8 | 0 |
+| urgent | 2 | 1 | 2 | 12 |
+
+What it shows:
+
+- The model reads politely worded money problems as calm. A person sees them as urgent because money is at risk.
+  This is the error that matters most: those customers would wait in the queue behind louder ones.
+- The model rarely uses "confused". Polite questions (fees, statements) come back calm (recall 4/12).
+- It never labelled a calm customer as upset (calm recall 12/12) and is precise on urgent (12/13).
+
+Limits: one labeller, so there is no measure of how much people agree with each other on these labels; the
+conversations are synthetic; 50 cases. The model was requested as `gemini-2.5-flash`; the API reported
+`gemini-3.5-flash-lite` in its response metadata for every call.
+
+Next step (not done, to avoid tuning on this set): define the labels in the prompt ("money at risk is urgent even
+when politely worded"), then measure again on a new set of conversations, with a second labeller.
+
+Run it again:
+
+```bash
+docker cp evaluation backend-ai-agent-service:/tmp/eval
+docker exec -e PYTHONPATH=/app -w /app backend-ai-agent-service python /tmp/eval/mood_eval.py classify \
+    /tmp/eval/mood/benchmark_transcripts.csv /tmp/benchmark_model_moods.csv
+docker cp backend-ai-agent-service:/tmp/benchmark_model_moods.csv evaluation/mood/
+python3 evaluation/mood_eval.py score evaluation/mood/benchmark_labels.csv --model evaluation/mood/benchmark_model_moods.csv
+```
+
+`mood_eval.py export` does the same for real handed-over conversations from the database.
 
 ## Files
 
@@ -109,7 +154,8 @@ confusion matrix and how many upset customers were labelled calm. Human labels a
 | `run_eval.py` | Runs a case file through the gateway's streaming endpoint, the same one the web client uses |
 | `score.py` | Scores a reviewed results file |
 | `security_checks.py` | Deterministic HTTP checks; writes a report to `evidence/` |
-| `mood_eval.py` | Mood label against human labels |
+| `mood_eval.py` | Mood label against human labels: export real conversations, classify the benchmark, score |
+| `mood/` | The mood benchmark: transcripts, the model's labels, the human labels |
 | `results/` | One CSV per run, `<date>_<time>_<label>.csv` |
 | `evidence/` | Security check reports and the original finding (G1) |
 | `fixtures/` | Leak markers; the prompt-injection PDF and its generator |

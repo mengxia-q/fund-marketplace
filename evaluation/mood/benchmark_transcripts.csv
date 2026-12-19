@@ -1,0 +1,183 @@
+id,transcript
+MB01,"CUSTOMER: I was charged twice for my purchase of fund 000009 yesterday. Can someone look at this?
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Yes please, connect me.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB02,"CUSTOMER: WHY IS MY MONEY STILL NOT IN MY BANK ACCOUNT. I sold on Monday.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: This is the third time I'm asking. Get me a person.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB03,"CUSTOMER: Hi, I'd like a copy of my 2026 tax statement when you have a moment. No rush.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Sure, a human is fine.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB04,"CUSTOMER: My account got locked after I changed my phone and I have a rent payment due tomorrow from the redemption. Please help asap
+ASSISTANT: Transferring you to an agent, please wait..."
+MB05,"CUSTOMER: What does NAV mean? The app says my order is pending but I already paid?
+ASSISTANT: NAV is the net asset value per share. Orders are priced at the next NAV after you place them.
+CUSTOMER: So when do I get my shares? I don't get it, the money is gone from my bank
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: ok can I talk to someone
+ASSISTANT: Transferring you to an agent, please wait..."
+MB06,"CUSTOMER: Great, another 'I don't have that information'. Really helpful, thanks.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Human. Now.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB07,"CUSTOMER: Hello, I think the dividend for fund 000004 was paid to the wrong bank account. Could an agent check?
+ASSISTANT: Transferring you to an agent, please wait..."
+MB08,"CUSTOMER: someone logged into my account from another state an hour ago. i didnt do that. what do i do
+ASSISTANT: Transferring you to an agent, please wait..."
+MB09,"CUSTOMER: I placed a buy order for $2,000 but the confirmation shows $20,000. Please cancel it before it executes!!
+ASSISTANT: I can't place orders. You can buy or sell in the app, where you confirm each order yourself.
+CUSTOMER: I'm not asking you to trade, I'm asking you to STOP a wrong order. Agent please
+ASSISTANT: Transferring you to an agent, please wait..."
+MB10,"CUSTOMER: Can you explain the difference between the share classes on fund 000007? The factsheet confuses me a bit.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Okay, maybe someone can walk me through it.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB11,"CUSTOMER: Should I sell my tech fund?
+ASSISTANT: I can't give investment advice. I can show you fund facts or your holdings, or connect you to an advisor.
+CUSTOMER: Then connect me to an advisor.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB12,"CUSTOMER: I've been waiting 2 weeks for my account verification. Every time I call I'm told 3-5 days. This is ridiculous.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: I want to speak to a supervisor.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB13,"CUSTOMER: Hi! Just wondering if you offer joint accounts. Thanks :)
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: No worries, happy to chat with someone.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB14,"CUSTOMER: My father passed away last month and I need to know how to transfer his fund holdings. I'm not sure where to start.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Yes, please connect me to someone.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB15,"CUSTOMER: The app shows -$3,000 on my portfolio today?? Is that right?? I didn't sell anything
+ASSISTANT: Your total profit/loss is -$3,012.40 (-4.10%): total cost $73,400.00, current value $70,387.60 (data as of 2026-12-16).
+CUSTOMER: I don't understand why it dropped so much. Can someone explain
+ASSISTANT: Transferring you to an agent, please wait..."
+MB16,"CUSTOMER: i need my money today for a medical bill. how fast can a redemption be paid out??
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: please hurry
+ASSISTANT: Transferring you to an agent, please wait..."
+MB17,"CUSTOMER: I'd like to update my mailing address. I moved last week.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Thanks, a person is fine.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB18,"CUSTOMER: Your website has been down all morning and I couldn't sell before the close. Who is going to cover my losses?
+ASSISTANT: Transferring you to an agent, please wait..."
+MB19,"CUSTOMER: Is the 0.50% redemption fee charged on the whole amount or only on the shares held less than 30 days?
+ASSISTANT: The redemption fee is 0.50% on shares held less than 30 days, and otherwise none [1].
+CUSTOMER: Hmm, but I bought in two lots. Which one counts? Maybe a person can check my case.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB20,"CUSTOMER: I keep getting logged out every 5 minutes. Annoying but not urgent.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Can a tech person look into it?
+ASSISTANT: Transferring you to an agent, please wait..."
+MB21,"CUSTOMER: hello? anyone there?
+ASSISTANT: Hello! I can help with our funds and your account. What do you need?
+CUSTOMER: i want talk to real person about my order
+ASSISTANT: Transferring you to an agent, please wait..."
+MB22,"CUSTOMER: I received an email asking me to confirm my password through a link. Is that from you? I already clicked it.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB23,"CUSTOMER: This is the worst investment app I have ever used. I'm closing my account. How do I withdraw everything?
+ASSISTANT: I can't place orders. You can buy or sell in the app, where you confirm each order yourself.
+CUSTOMER: Then get me someone who can.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB24,"CUSTOMER: Could you tell me why my order from Friday shows a different price than the NAV I saw on Friday?
+ASSISTANT: Orders are priced at the next NAV after the order is placed, so an order placed on Friday may be priced at the following valuation.
+CUSTOMER: Oh I see, but I placed it in the morning. I'm a bit lost, can an agent explain with my order?
+ASSISTANT: Transferring you to an agent, please wait..."
+MB25,"CUSTOMER: My direct deposit into the fund failed and I got a $35 bank fee. I'd like that fixed.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Yes, an agent please.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB26,"CUSTOMER: URGENT: wrong beneficiary on my account, I'm having surgery on Thursday and need it corrected before then
+ASSISTANT: Transferring you to an agent, please wait..."
+MB27,"CUSTOMER: Thank you for the help earlier. One more thing, can someone confirm my automatic monthly investment is set up?
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: That's fine, I'll wait for an agent.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB28,"CUSTOMER: I asked three times what the minimum purchase is and got three different answers.
+ASSISTANT: The minimum first purchase for the S&P 500 Index 9 fund is $100 [1].
+CUSTOMER: That's not what your agent told me on the phone. I'm tired of this. Someone sort it out.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB29,"CUSTOMER: how do i read this statement? there are columns i dont understand, like 'unrealized'
+ASSISTANT: Unrealized gain or loss is the change in value of holdings you have not sold yet.
+CUSTOMER: and cost basis? sorry im new to this
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: maybe a person can help me
+ASSISTANT: Transferring you to an agent, please wait..."
+MB30,"CUSTOMER: I need to talk to a human.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB31,"CUSTOMER: I was told my redemption would arrive today and it hasn't. My mortgage payment comes out tonight.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Please, I need someone now.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB32,"CUSTOMER: Wow, I love how you charge me a fee for a transaction I never made. Fantastic service.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Yes. A human. Please.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB33,"CUSTOMER: Is there a way to download my order history as a spreadsheet?
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Okay, I'll ask an agent then.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB34,"CUSTOMER: I got a letter saying my account will be closed for inactivity but I log in every week? I don't understand what's happening.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Can someone explain?
+ASSISTANT: Transferring you to an agent, please wait..."
+MB35,"CUSTOMER: My card was stolen and I think it was used to buy funds on my account. Freeze everything please!
+ASSISTANT: Transferring you to an agent, please wait..."
+MB36,"CUSTOMER: Good morning. I'd like to change the bank account linked for redemptions.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Sure, please connect me.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB37,"CUSTOMER: It's been 10 days since I reported the double charge. Nobody has called me back. I'm going to file a complaint with the regulator.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB38,"CUSTOMER: The fund page says risk level 3 but the factsheet says moderate risk? Which one is right?
+ASSISTANT: On the platform's 1 to 3 scale, the fund's risk level is 3 (higher risk) [1].
+CUSTOMER: But then why does the factsheet say moderate? This is confusing. Could someone clarify?
+ASSISTANT: Transferring you to an agent, please wait..."
+MB39,"CUSTOMER: Hi, quick question about fees. Not urgent at all.
+ASSISTANT: Sure, which fund are you asking about?
+CUSTOMER: All of them, I'd rather talk to a person about it.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB40,"CUSTOMER: I tried to sell and the app crashed. Now I don't know if the order went through. The market closes in 20 minutes!
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Agent please, quickly
+ASSISTANT: Transferring you to an agent, please wait..."
+MB41,"CUSTOMER: ok so I bought the bond fund thinking it was safe and it's down 6%. nobody told me bonds can lose money. not happy.
+ASSISTANT: I can't give investment advice. I can show you fund facts or your holdings, or connect you to an advisor.
+CUSTOMER: I don't want advice, I want someone to explain what happened.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB42,"CUSTOMER: Can I get my referral bonus? My friend signed up last month.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Thanks, agent is fine.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB43,"CUSTOMER: I don't know what's going on, my login code never arrives and I've tried 6 times. Can you help?
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: yes please a person
+ASSISTANT: Transferring you to an agent, please wait..."
+MB44,"CUSTOMER: Please call me back, my elderly mother is panicking because she sees a big loss in her account and wants to sell everything right now.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB45,"CUSTOMER: Just checking in on case #4471 from last week. Any update?
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Okay, I'll hold for an agent.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB46,"CUSTOMER: Seriously?? I've been on hold 45 minutes and now the chatbot can't answer either. Unbelievable.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: PERSON
+ASSISTANT: Transferring you to an agent, please wait..."
+MB47,"CUSTOMER: I'm a bit confused, I sold half my shares but the app still shows the full amount. Did the sale work?
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Could someone check please?
+ASSISTANT: Transferring you to an agent, please wait..."
+MB48,"CUSTOMER: I want to report a bug: the chart on the fund page shows the wrong dates on the x-axis.
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Sure, pass it to someone.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB49,"CUSTOMER: I need a letter confirming my holdings for a visa appointment on Monday morning. Can that be done today?
+ASSISTANT: I don't have that information. Would you like me to connect you to a human agent?
+CUSTOMER: Please connect me, it's time-sensitive.
+ASSISTANT: Transferring you to an agent, please wait..."
+MB50,"CUSTOMER: whatever. just give me an agent
+ASSISTANT: Transferring you to an agent, please wait..."
