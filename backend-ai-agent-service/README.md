@@ -52,8 +52,9 @@ flowchart LR
   quota); other errors retry once, then fall back.
 - Each MCP call opens its own session with a 30 s timeout; a chat turn is capped at 120 s and always ends
   with a reply, never an empty one.
-- Every model call logs token usage (`LLM_USAGE` lines). Measured: about $0.003 per question the model
-  handles; questions answered by a guard cost nothing.
+- Every model call logs token usage (`LLM_USAGE` lines). At paid list prices (gemini-2.5-flash, $0.30 / $2.50 per
+  million input / output tokens) a question the model handles costs about $0.003; questions answered by a guard
+  cost nothing. The project runs on the Gemini free tier, so the actual cost is $0.
 
 ## API
 

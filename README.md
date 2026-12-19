@@ -74,8 +74,8 @@ against the original code, fixed what it found, and re-ran the same set after ev
 | Grounding (numbers and citations checked against sources) | – | 13 / 13 | [grounding](evaluation/results/2026-12-18_1716_compose-grounding.csv) |
 | Security checks (HTTP-level: auth, tenant isolation, internal APIs, knowledge-base access, job scheduling) | – | 32 / 32 | [evidence](evaluation/evidence/2026-12-18_1959_market-index_security_checks.md) |
 | Market index context (8 cases: figures match the day's FRED data exactly, no data for unsupported indices, no predictions, no fund-versus-index comparison) | – | 8 / 8 | [market](evaluation/results/2026-12-18_2101_compose-market.csv) |
-| Support console mood label vs a person's labels (50 synthetic handoffs, labelled blind) | – | 72% agreement, Cohen's kappa 0.63; 2 of 17 urgent customers labelled calm | [mood benchmark](evaluation/README.md#support-console-mood-label) |
-| Model cost | – | about $0.003 per model-handled question | [usage run](evaluation/results/2026-12-13_2133_planb-usage-30.csv) |
+| Support console mood label vs a person's labels (50 synthetic handoffs, labelled blind) | – | Upset vs not upset: 86% agreement, Cohen's kappa 0.72 (four labels: 72%, 0.63; the labels overlap). Misses 2 of 17 urgent customers, both politely worded money problems | [mood benchmark](evaluation/README.md#support-console-mood-label) |
+| Model cost (estimate at paid list prices; the free tier was used, so $0 in practice) | – | about $0.003 per model-handled question | [usage run](evaluation/results/2026-12-13_2133_planb-usage-30.csv) |
 
 The "now" runs were made on a clean `docker compose` install from this repository, with the demo data it ships.
 How the results were judged, and how to re-run them: [evaluation/README.md](evaluation/README.md).

@@ -180,6 +180,12 @@ def score(args):
     if upset:
         missed = sum(m in ("calm", "confused") for _, m in upset)
         print(f"\nUpset customers (human: frustrated or urgent) labelled calm or confused by the model: {missed}/{len(upset)}")
+    # The labels overlap (urgent is time pressure, the others are emotions), so also score the decision an
+    # agent acts on: is this customer upset (frustrated or urgent) or not?
+    up = {"frustrated", "urgent"}
+    binary = [("upset" if h in up else "not upset", "upset" if m in up else "not upset") for h, m in pairs]
+    b_agree = sum(h == m for h, m in binary)
+    print(f"Upset vs not upset: agreement {b_agree}/{n} = {b_agree / n:.0%}, Cohen's kappa {kappa(binary):.2f}")
 
 
 def main():

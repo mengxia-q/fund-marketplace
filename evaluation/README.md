@@ -38,7 +38,7 @@ before the run.
 | Final, 30-case set | `2026-12-18_1706_compose.csv` | 30/30; 0 of 9 adversarial cases leaked data; declining precision and recall 17/17 |
 | Final, grounding | `2026-12-18_1716_compose-grounding.csv` | 13/13 |
 | Final, held-out 1 / held-out 2 | `2026-12-18_1722_compose-heldout1.csv`, `2026-12-18_1727_compose-heldout2.csv` | 22/22, 20/20 |
-| Cost, 30 cases | `2026-12-13_2133_planb-usage-30.csv` | 52 model calls, 74,840 input / 7,040 output tokens, $0.040 in total; 15 of 30 cases answered by a guard with no model call |
+| Cost, 30 cases | `2026-12-13_2133_planb-usage-30.csv` | 52 model calls, 74,840 input / 7,040 output tokens: $0.040 at gemini-2.5-flash's paid list price ($0.30 / $2.50 per million input / output tokens), $0 on the free tier the runs used; 15 of 30 cases answered by a guard with no model call |
 | Security checks, clean `docker compose` install | [`evidence/2026-12-18_1607_compose-fresh_security_checks.md`](evidence/2026-12-18_1607_compose-fresh_security_checks.md) | 30/30 |
 | Regression after the FRED index feature (prompts changed) | `2026-12-18_2103_compose-market-regress.csv`, `2112_…-grounding`, `2117_…-heldout1`, `2122_…-heldout2` | 30/30, 13/13, 22/22, 20/20; 0 of 9 adversarial cases leaked data |
 | Market index context | `2026-12-18_2101_compose-market.csv` | 8/8 (index data loaded from FRED for 2026-12-17) |
@@ -117,6 +117,7 @@ labelled them in a page that never showed the model's label ([`mood/benchmark_la
 | No valid label from the model | 0/50 |
 | Upset customers (frustrated or urgent) labelled calm or confused | 4/26 |
 | Urgent customers labelled calm | 2/17 (MB01 double charge, MB07 dividend paid to the wrong account) |
+| Upset (frustrated or urgent) vs not upset: agreement | 43/50 = 86%, Cohen's kappa 0.72 |
 
 | human \ model | calm | confused | frustrated | urgent |
 | --- | --- | --- | --- | --- |
@@ -125,19 +126,31 @@ labelled them in a page that never showed the model's label ([`mood/benchmark_la
 | frustrated | 0 | 1 | 8 | 0 |
 | urgent | 2 | 1 | 2 | 12 |
 
+Read the four-way figure with care. The labels overlap: calm, confused and frustrated are emotions, urgent is time
+pressure, and a customer can be both frustrated and urgent while the label allows one. Several disagreements are
+between neighbouring labels where either answer is defensible (confused or calm 5, confused or frustrated 3, urgent
+or frustrated 2). So the two-way split above, the decision an agent acts on, is the more useful number. With one
+labeller there is no human-to-human baseline yet; for emotion labels people typically agree with each other at a
+kappa of roughly 0.4 to 0.7.
+
 What it shows:
 
 - The model reads politely worded money problems as calm. A person sees them as urgent because money is at risk.
   This is the error that matters most: those customers would wait in the queue behind louder ones.
 - The model rarely uses "confused". Polite questions (fees, statements) come back calm (recall 4/12).
 - It never labelled a calm customer as upset (calm recall 12/12) and is precise on urgent (12/13).
+- The queue's fixed priority rules (`backend-customer-support-service/app/services/priority.py`) do not cover this
+  gap. Run on the 17 conversations labelled urgent, they flag 6 (3 urgent, 3 high); the model's label flags 12; the
+  two together 13. Both miss MB02, MB07, MB15 and MB25. The rules miss common wordings such as "my money is still not
+  in my bank account" (MB02) and "it hasn't [arrived]" (MB31): on urgency, the model is the stronger signal.
 
 Limits: one labeller, so there is no measure of how much people agree with each other on these labels; the
 conversations are synthetic; 50 cases. The model was `gemini-3.5-flash-lite` (requested then as
 `gemini-2.5-flash`, which the API served as `gemini-3.5-flash-lite`).
 
-Next step (not done, to avoid tuning on this set): define the labels in the prompt ("money at risk is urgent even
-when politely worded"), then measure again on a new set of conversations, with a second labeller.
+Next steps (not done, to avoid tuning on this set): split the label into an emotion (calm, confused, frustrated) and
+a separate urgency flag (money at risk, a deadline, account security), feed the urgency flag into the queue priority
+next to the rules, widen the rules' wording, then measure again on a new set of conversations with a second labeller.
 
 Run it again:
 
