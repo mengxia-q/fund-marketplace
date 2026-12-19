@@ -2,6 +2,7 @@
 
 <div align="center">
 
+[![CI](https://github.com/mengxia-q/fund-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/mengxia-q/fund-marketplace/actions/workflows/ci.yml)
 [![Java](https://img.shields.io/badge/Java-21-blue)](backend-java-service)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2-green)](backend-java-service)
 [![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0-blueviolet)](backend-java-service)
@@ -134,15 +135,19 @@ Nasdaq-100 closes; without it the indices show "no data".
 
 ## Testing
 
+Every push and pull request runs the unit tests of all five components and builds both web apps
+([CI workflow](.github/workflows/ci.yml)). The behaviour evaluation and security checks need a running stack and a
+model key, so they are run locally (see [evaluation](evaluation/README.md)).
+
 | Area | Tests | Tools |
 | --- | --- | --- |
-| Java services | 168 | JUnit 5, Mockito, JaCoCo |
+| Java services | 171 | JUnit 5, Mockito, JaCoCo |
 | AI assistant | 205 | pytest, pytest-asyncio |
 | Customer support | 33 | pytest |
 | Customer site | 16 | Vitest, React Testing Library |
 | Staff console | 5 | Vitest |
-| AI behaviour | 30 + 42 held-out + 13 grounding cases | [evaluation harness](evaluation/README.md) |
-| Security | 30 HTTP checks | [security_checks.py](evaluation/security_checks.py) |
+| AI behaviour | 30 + 42 held-out + 13 grounding + 8 market cases | [evaluation harness](evaluation/README.md) |
+| Security | 32 HTTP checks | [security_checks.py](evaluation/security_checks.py) |
 
 ## Project structure
 

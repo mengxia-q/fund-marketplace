@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java:
+    name: Java services
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-java-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Unit tests
+        run: mvn -B -q test
+      - name: Test report
+        if: always()
+        run: |
+          find . -path "*surefire-reports/*.txt" -exec grep -h "Tests run" {} + \
+            | awk -F'[,:]' '{r+=$2; f+=$4; e+=$6} END {printf "### Java\n%d tests, %d failures, %d errors\n", r, f, e}' \
+            >> "$GITHUB_STEP_SUMMARY"
+
+  ai-service:
+    name: AI assistant service
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-ai-agent-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend-ai-agent-service/requirements.txt
+      - name: Install dependencies
+        # CPU-only torch first: the default Linux wheel pulls about 3 GB of CUDA libraries.
+        run: |
+          uv pip install --system torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --system -r requirements.txt pytest pytest-asyncio pytest-mock
+      - name: Unit tests
+        run: python -m pytest -q
+
+  support-service:
+    name: Customer support service
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-customer-support-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend-customer-support-service/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest pytest-asyncio
+      - name: Unit tests
+        run: python -m pytest -q
+
+  web:
+    name: Web (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [frontend-client, frontend-admin]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+      - run: npm ci
+      - name: Unit tests
+        run: npx vitest run
+      - name: Type check and build
+        run: npm run build
