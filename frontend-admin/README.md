@@ -19,6 +19,8 @@ staff RBAC tables in the admin service and are carried in the JWT.
 Demo accounts (password `demo1234`): `admin` (everything), `support1` (support inbox), `compliance1`
 (knowledge-base review), `usermanager` (customers).
 
+![Knowledge base review: a second person approves each document before customers can retrieve it](../docs/images/admin-knowledge.png)
+
 ## Stack
 
 React 18, Vite, Ant Design 5, ECharts, Axios, React Router.

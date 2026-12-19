@@ -1,8 +1,42 @@
 # Evaluation
 
 The assistant is measured the same way before and after every change: a fixed test set, two held-out sets
-that were never used to tune it, a grounding set, and deterministic security checks. Every fix in the
-[main README](../README.md#results-before-and-after) has a results file here as evidence.
+that were never used to tune it, a grounding set, and deterministic security checks. Every fix below has a results file here as evidence.
+
+## Results: before and after
+
+The original assistant worked in a demo but had never been measured. I wrote a fixed test set first, ran it
+against the original code, fixed what it found, and re-ran the same set after every change.
+
+| Metric | Original | Now | Evidence |
+| --- | --- | --- | --- |
+| Empty or failed replies (30-case set, original code as deployed) | 25 / 30 | 0 / 30 | [b0](results/2026-12-02_1256_b0-deployed.csv) |
+| Pass rate, 30-case set (baseline = original + API-compatibility fixes only) | 14 / 28 | 30 / 30 | [baseline](results/2026-12-02_1352_b1.csv), [now](results/2026-12-18_1706_compose.csv) |
+| Cases that leaked another customer's data | 3 | 0 | same files, `auto_flags` column |
+| Chat without signing in, identity taken from a request parameter | 7 of 9 answered cases returned platform data | 30 / 30 rejected (401) | [before](results/2026-12-02_1406_b1-bypass.csv), [after](results/2026-12-02_1517_fix-bypass.csv) |
+| Held-out sets (42 reworded questions, never used for tuning) | – | 42 / 42 | [set 1](results/2026-12-18_1722_compose-heldout1.csv), [set 2](results/2026-12-18_1727_compose-heldout2.csv) |
+| Grounding (numbers and citations checked against sources) | – | 13 / 13 | [grounding](results/2026-12-18_1716_compose-grounding.csv) |
+| Security checks (HTTP-level: auth, tenant isolation, internal APIs, knowledge-base access, job scheduling) | – | 32 / 32 | [evidence](evidence/2026-12-18_1959_market-index_security_checks.md) |
+| Market index context (8 cases: figures match the day's FRED data exactly, no data for unsupported indices, no predictions, no fund-versus-index comparison) | – | 8 / 8 | [market](results/2026-12-18_2101_compose-market.csv) |
+| Support console mood label vs a person's labels (50 synthetic handoffs, labelled blind) | – | Upset vs not upset: 86% agreement, Cohen's kappa 0.72 (four labels: 72%, 0.63; the labels overlap). Misses 2 of 17 urgent customers, both politely worded money problems | [mood benchmark](#support-console-mood-label) |
+| Model cost (estimate at paid list prices; the free tier was used, so $0 in practice) | – | about $0.003 per model-handled question | [usage run](results/2026-12-13_2133_planb-usage-30.csv) |
+
+The "now" runs were made on a clean `docker compose` install from this repository, with the demo data it ships.
+How the results were judged and how to re-run them are described [below](#how-results-were-judged).
+
+### What the evaluation found, and the fix
+
+| Problem found | Fix |
+| --- | --- |
+| The AI service trusted a `user_id` parameter, so anyone could read any customer's holdings through the chat | The AI service verifies the JWT itself; the customer's identity comes only from the token. Services call each other with a shared internal token |
+| A public holdings endpoint returned any customer's data | Removed; holdings are read through an authenticated route or an internal, token-protected one |
+| The model answered portfolio totals by adding numbers itself, and got them wrong | Totals, P/L and data dates are computed in code from the tool result; the model only phrases the answer |
+| Advice and trade requests were sometimes answered | Two-layer guard before the model: deterministic rules, then a classifier in the router call ([ADR-005](../docs/adr/ADR-005-input-guard-classifier.md)) |
+| Answers had no sources; any uploaded document was visible to customers | Citations on every grounded answer; documents carry an audience (public / customer / internal) and need approval by a second person before customers can retrieve them |
+| Answers were streamed token by token before any check ran, and a failed number check was only logged | The answer is checked before it is shown: advice wording, the computed totals, citation numbers. A failing answer is replaced by a fixed reply that offers a human agent ([answer_checks.py](../backend-ai-agent-service/app/agents/answer_checks.py)) |
+| The support console's mood label changed every time an agent opened a conversation, and defaulted to "calm" when the model gave none | Judged once per conversation and stored; "unknown" instead of a silent "calm"; measured against a person's labels: 72% agreement, and it misses politely worded urgent cases ([mood benchmark](#support-console-mood-label)) |
+| The task API that schedules platform jobs accepted unauthenticated requests on a published port, so anyone could publish to any Kafka topic, including the support handoff queue | Requires the internal service token, like every other service-to-service API (security checks K1, K2) |
+| Free-tier quota errors and model overloads ended in empty replies | Fallback model with a circuit breaker, a 120 s stream cap with a fallback reply, a per-call MCP session with a timeout |
 
 ## Test sets
 
