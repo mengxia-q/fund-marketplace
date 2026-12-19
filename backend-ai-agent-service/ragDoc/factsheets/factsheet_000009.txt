@@ -1,0 +1,29 @@
+Title: S&P 500 Index 9 Fund Factsheet
+Fund code: 000009
+As of: 2026-11-30
+Publisher: MM Fund Corp
+
+S&P 500 Index 9 (fund code 000009): Fund Factsheet as of 2026-11-30
+Synthetic demo document for the Fund Marketplace platform. Figures are illustrative and are not real fund data. Not investment advice.
+
+S&P 500 Index 9 (fund code 000009): key facts
+Fund type: Index. Platform risk level: 2 (medium risk on the platform's 1 to 3 scale). Issuer: MM Fund Corp. Fund start date on the platform: 2025-11-23. Portfolio manager: Index team (passive). Benchmark: S&P 500 Index.
+
+S&P 500 Index 9 (fund code 000009): fees and dealing
+Annual expense ratio: 0.05%. Purchase fee: none. Redemption fee: 0.50% on shares held less than 30 days, otherwise none. Minimum first purchase: $100; minimum additional purchase: $10. Dealing: every business day; orders placed before 3:00 pm US Eastern Time use that day's NAV; redemption proceeds settle in 1 business day (T+1). The latest NAV is shown on the platform's fund page, not in this factsheet.
+
+S&P 500 Index 9 (fund code 000009): investment objective and strategy
+Track the S&P 500 Index of large US companies, before fees.
+
+S&P 500 Index 9 (fund code 000009): top 5 holdings as of 2026-11-30
+1. NVIDIA: 7.4% of net assets
+2. Apple: 6.8% of net assets
+3. Microsoft: 6.3% of net assets
+4. Amazon: 3.9% of net assets
+5. Alphabet Class A: 2.4% of net assets
+
+S&P 500 Index 9 (fund code 000009): allocation as of 2026-11-30
+Information technology 33%, financials 13%, health care 9%, consumer discretionary 10%, communication services 10%, other 25%.
+
+S&P 500 Index 9 (fund code 000009): main risks
+Market risk: the fund falls when the index falls; tracking difference from fees and cash. Past performance does not guarantee future results.

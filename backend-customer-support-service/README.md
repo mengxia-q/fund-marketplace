@@ -4,10 +4,11 @@ This service provides real-time customer support capabilities for the Fund Marke
 
 ## ✨ Features
 
-- **Real-time Chat**: WebSocket-based bidirectional communication between users and support agents.
-- **Session Management**: Automatic session creation and status tracking (active, queued, closed).
-- **Admin Handoff**: Seamless transfer from AI Agent to human support.
-- **Support Queue**: Queuing mechanism for users when agents are busy.
+- **Handoff from the AI assistant**: consumes handoff events from Kafka (`customer-support-handoff`) and queues the conversation.
+- **Priority queue**: fixed, explainable rules over what the customer wrote put payment problems and account-security issues first (`app/services/priority.py`); the console raises a conversation that has waited five minutes.
+- **Live chat**: WebSockets between the customer and the agent; the agent sees the customer's AI conversation so far.
+- **Customer context**: the serving agent (only) can see the customer's holdings, read from the asset service's internal API with a service token.
+- **Access control**: customers and agents authenticate with the platform JWT; a customer can only reach their own sessions, and only support staff can accept, chat in or close a session. Closing records the outcome.
 
 ## 🛠️ Technology Stack
 
@@ -70,13 +71,18 @@ uvicorn app.main:app --reload --port 8002
 
 ## 🔌 API Endpoints
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| **WS** | `/ws/support/user/{session_id}` | WebSocket connection for Users. |
-| **WS** | `/ws/support/admin` | WebSocket connection for Support Agents (Admins). |
-| **GET** | `/api/support/queue` | Get list of users waiting in queue. |
-| **POST** | `/api/support/accept` | Admin accepts a specific session. |
-| **GET** | `/api/support/history/{session_id}` | Retrieve chat history. |
+| Method | Endpoint | Who | Description |
+|--------|----------|-----|-------------|
+| WS | `/ws/support/user/{session_id}` | customer (own session) | Live chat, customer side |
+| WS | `/ws/support/admin` | support staff | Live chat, agent side |
+| GET | `/api/support/queue` | support staff | Conversations waiting for an agent, with priority and reason |
+| GET | `/api/support/active` | support staff | Conversations being served |
+| POST | `/api/support/accept` | support staff | Take a conversation (a second accept gets 409) |
+| POST | `/api/support/close` | support staff | Close with an outcome |
+| GET | `/api/support/history/{session_id}` | support staff | AI conversation and support chat, merged |
+| GET | `/api/support/history/user/{session_id}` | customer (own session) | Support chat history |
+| GET | `/api/support/sessions/{session_id}/customer` | the serving agent | The customer's holdings |
+| GET | `/api/support/summary` | support staff | Counts for the console header |
 
 ## 🗄️ Database Schema (PostgreSQL)
 
@@ -111,7 +117,7 @@ WebSocket sessions, Kafka consumptions, and database logic are covered using the
 
 ### Coverage Metrics
 Our strict testing pipelines run automated async mock validations simulating high-throughput socket messaging:
-- **`backend-customer-support-service`**: **~85.2%** 🟢 Validated via `pytest --cov`.
+- 33 tests: routes, WebSocket auth, access control, priority rules.
 
 ### Running Tests
 Ensure your `.venv` is strictly active and run:
@@ -122,10 +128,4 @@ pytest --cov=app tests/
 
 ## 📄 License
 
-This project is for personal portfolio demonstration purposes.
-
-
----
-<div align="center">
-    <p>Copyright © 2026 Fund Marketplace. All rights reserved.</p>
-</div>
+[MIT](../LICENSE)

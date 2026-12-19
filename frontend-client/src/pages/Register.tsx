@@ -1,29 +1,24 @@
 import React, { useState } from 'react'
-import { Form, Input, Button, Toast } from 'antd-mobile'
-import { useNavigate } from 'react-router-dom'
+import { Form, Input, Button, App } from 'antd'
+import { useNavigate, Link } from 'react-router-dom'
 import { register } from '@/api/user'
-import './Login.css' // Reuse login styles
+import AuthLayout from './AuthLayout'
 
 const Register: React.FC = () => {
     const navigate = useNavigate()
+    const { message } = App.useApp()
     const [loading, setLoading] = useState(false)
 
     const onFinish = async (values: any) => {
         setLoading(true)
         try {
             const res: any = await register(values)
-            // Backend returns the User object directly
+            // The user service returns the new User object directly.
             if (res && res.id) {
-                Toast.show({
-                    content: 'Registration successful',
-                    icon: 'success'
-                })
+                message.success('Account created. Please sign in.')
                 navigate('/login')
             } else {
-                Toast.show({
-                    content: res.message || 'Registration failed',
-                    icon: 'fail'
-                })
+                message.error(res?.message || 'Registration failed')
             }
         } catch (error) {
             console.error(error)
@@ -33,65 +28,26 @@ const Register: React.FC = () => {
     }
 
     return (
-        <div className="login-page">
-            <div className="login-header">
-                <h1>Create Account</h1>
-                <p>Join Fund Marketplace today</p>
-            </div>
-
-            <Form
-                layout="horizontal"
-                onFinish={onFinish}
-                footer={
-                    <Button block type="submit" color="primary" size="large" loading={loading}>
-                        Sign Up
-                    </Button>
-                }
-            >
-                <Form.Item
-                    name="username"
-                    label="Username"
-                    rules={[{ required: true, message: 'Username is required' }]}
-                >
-                    <Input placeholder="Choose a username" />
+        <AuthLayout title="Open an account" subtitle="It takes a minute. You can explore funds before you invest.">
+            <Form layout="vertical" size="large" onFinish={onFinish} requiredMark={false} style={{ marginTop: 28 }}>
+                <Form.Item name="username" label="Username" rules={[{ required: true, message: 'Choose a username' }]}>
+                    <Input autoComplete="username" />
                 </Form.Item>
-                <Form.Item
-                    name="email"
-                    label="Email"
-                    rules={[{ required: true, type: 'email', message: 'Valid email is required' }]}
-                >
-                    <Input placeholder="Enter your email" />
+                <Form.Item name="email" label="Email" rules={[{ required: true, type: 'email', message: 'Enter a valid email' }]}>
+                    <Input autoComplete="email" />
                 </Form.Item>
-                <Form.Item
-                    name="password"
-                    label="Password"
-                    rules={[{ required: true, message: 'Password is required' }]}
-                >
-                    <Input placeholder="Choose a password" type="password" />
+                <Form.Item name="password" label="Password" rules={[{ required: true, message: 'Choose a password' }]}>
+                    <Input.Password autoComplete="new-password" />
                 </Form.Item>
-                <Form.Item
-                    name="confirmPassword"
-                    label="Confirm"
-                    rules={[
-                        { required: true, message: 'Please confirm password' },
-                        ({ getFieldValue }) => ({
-                            validator(_, value) {
-                                if (!value || getFieldValue('password') === value) {
-                                    return Promise.resolve()
-                                }
-                                return Promise.reject(new Error('Passwords do not match'))
-                            },
-                        }),
-                    ]}
-                >
-                    <Input placeholder="Confirm password" type="password" />
+                <Form.Item name="confirmPassword" label="Confirm password" dependencies={['password']}
+                           rules={[{ required: true, message: 'Confirm your password' },
+                                   ({ getFieldValue }) => ({ validator: (_, v) => !v || getFieldValue('password') === v ? Promise.resolve() : Promise.reject(new Error('The passwords do not match')) })]}>
+                    <Input.Password autoComplete="new-password" />
                 </Form.Item>
+                <Button block type="primary" htmlType="submit" loading={loading}>Create account</Button>
             </Form>
-
-            <div className="login-footer">
-                Already have an account? <span onClick={() => navigate('/login')}>Sign In</span>
-            </div>
-        </div>
+            <div className="auth-switch">Already have an account? <Link to="/login">Sign in</Link></div>
+        </AuthLayout>
     )
 }
 

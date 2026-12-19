@@ -5,20 +5,21 @@ pytestmark = pytest.mark.asyncio
 
 async def test_get_queue(client, mock_db):
     # Setup mock
-    mock_db.fetch_all.return_value = [
-        {"session_id": "session-1", "user_id": "user-1", "status": "QUEUED_FOR_HUMAN", "created_at": "...", "updated_at": "..."}
+    mock_db.fetch_all.side_effect = [
+        [{"session_id": "session-1", "user_id": "user-1", "status": "QUEUED_FOR_HUMAN", "created_at": "...", "updated_at": "..."},
+         {"session_id": "session-2", "user_id": "user-2", "status": "QUEUED_FOR_HUMAN", "created_at": "...", "updated_at": "..."}],
+        [{"session_id": "session-1", "content": "Which funds do you offer?"},
+         {"session_id": "session-2", "content": "Why was my dividend late?"}],
     ]
-    
+
     response = client.get("/api/support/queue")
     assert response.status_code == 200
     data = response.json()
-    assert len(data) == 1
-    assert data[0]["session_id"] == "session-1"
-    
-    # Verify the mock was called
-    mock_db.fetch_all.assert_called_once()
-    call_arg = mock_db.fetch_all.call_args[0][0]
-    assert "QUEUED_FOR_HUMAN" in call_arg
+    # The payment problem goes first, although it joined the queue later.
+    assert [d["session_id"] for d in data] == ["session-2", "session-1"]
+    assert data[0]["priority"] == "urgent" and data[1]["priority"] == "normal"
+
+    assert "QUEUED_FOR_HUMAN" in mock_db.fetch_all.call_args_list[0][0][0]
 
 async def test_get_active_sessions(client, mock_db):
     mock_db.fetch_all.return_value = []
@@ -52,6 +53,7 @@ async def test_get_history(client, mock_db):
     assert data[1]["sender_type"] == "ADMIN"
     
 async def test_get_user_history(client, mock_db):
+    mock_db.fetch_one.return_value = {"user_id": "1"}  # the caller's own session
     mock_db.fetch_all.return_value = [
         {"sender_type": "USER", "content": "hi", "created_at": "2023", "is_human": False}
     ]
@@ -62,14 +64,14 @@ async def test_get_user_history(client, mock_db):
     assert data[0]["sender_type"] == "USER"
 
 async def test_accept_session(client, mock_db, mock_manager):
-    mock_db.execute.return_value = None
-    
+    mock_db.fetch_one.return_value = {"session_id": "session-test"}
+
     response = client.post("/api/support/accept?session_id=session-test")
     assert response.status_code == 200
-    
-    # Verify DB update
-    mock_db.execute.assert_called_once()
-    assert "UPDATE sessions SET status = 'HUMAN_SERVICING'" in mock_db.execute.call_args[0][0]
+
+    # Verify DB update: only a session still in the queue can be taken
+    sql = mock_db.fetch_one.call_args[0][0]
+    assert "SET status = 'HUMAN_SERVICING'" in sql and "status = 'QUEUED_FOR_HUMAN'" in sql
     
     # Verify manager calls
     mock_manager.send_to_user.assert_called_once_with("session-test", {"type": "SYSTEM", "content": "An agent has joined the chat."})
@@ -88,3 +90,18 @@ async def test_close_session(client, mock_db, mock_manager):
     # Verify WS closes
     mock_manager.send_to_user.assert_called_once()
     mock_manager.disconnect_user.assert_called_once_with("session-test")
+
+
+async def test_accept_a_session_already_taken_is_409(client, mock_db, mock_manager):
+    mock_db.fetch_one.return_value = None
+    response = client.post("/api/support/accept?session_id=session-test")
+    assert response.status_code == 409
+    mock_manager.send_to_user.assert_not_called()
+
+
+async def test_user_history_of_someone_elses_session_is_empty(client, mock_db):
+    mock_db.fetch_one.return_value = {"user_id": "2"}
+    mock_db.fetch_all.return_value = [{"sender_type": "USER", "content": "secret", "created_at": "2023", "is_human": False}]
+    response = client.get("/api/support/history/user/session-of-user-2")
+    assert response.status_code == 200 and response.json() == []
+    mock_db.fetch_all.assert_not_called()

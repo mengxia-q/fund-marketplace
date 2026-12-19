@@ -1,16 +1,11 @@
 import asyncio
+import re
 from langchain_core.tools import tool, ToolException
-import yfinance as yf
-import pandas as pd
-from ddgs import DDGS
 from functools import lru_cache
 
 from app.core.vector_store import get_vector_store
-
-# Set pandas display options to show all data
-pd.set_option('display.max_rows', None)
-pd.set_option('display.max_columns', None)
-pd.set_option('display.width', 1000)
+from app.core.rag_access import customer_filter
+from app.services.citations import CHUNK_SEPARATOR, format_passage
 
 import time
 from loguru import logger
@@ -28,10 +23,58 @@ def get_reranker_model():
     model_name = "BAAI/bge-reranker-v2-m3"
     logger.info(f"Loading re-ranker model: {model_name}")
     start_time = time.time()
-    model = CrossEncoder(model_name)
+    model = CrossEncoder(model_name, max_length=512)  # passages are about 1,000 characters
     end_time = time.time()
     logger.info(f"Re-ranker model loaded in {end_time - start_time:.2f} seconds.")
     return model
+
+
+FUND_CODE = re.compile(r"\b\d{6}\b")
+DOCUMENT_NAME = re.compile(r"[\w.-]+\.(?:pdf|txt)\b", re.IGNORECASE)
+FUND_WORDS = re.compile(r"\b(funds?|holds?|holding|holdings|factsheets?)\b", re.IGNORECASE)
+CANDIDATES = 12     # passages retrieved before re-ranking (re-ranking runs on CPU: keep it small)
+TOP_PASSAGES = 4    # passages given to the model
+
+
+async def rank_customer_passages(query: str, top: int = TOP_PASSAGES) -> list:
+    """The passages the customer chat gives the model for this query, best first, as (document, score).
+    Shared with the staff console's test retrieval, so staff see exactly what a customer would get."""
+    vector_store = get_vector_store()
+    # Retrieve more documents initially for re-ranking. The chat serves customers only, so it
+    # searches public and customer documents; internal documents are filtered out by Qdrant.
+    # The 15 factsheets are near-identical in wording, so a question naming a fund code searches
+    # that fund's factsheet first; the general search adds the rest.
+    initial_relevant_docs = []
+    code = FUND_CODE.search(query)
+    named = DOCUMENT_NAME.search(query)
+    if named:
+        # The customer named a document ("summarize fund_note.pdf"): read that document.
+        doc_retriever = vector_store.as_retriever(
+            search_kwargs={"k": TOP_PASSAGES, "filter": customer_filter(source=named.group(0))})
+        initial_relevant_docs = await asyncio.to_thread(doc_retriever.invoke, query)
+    elif code:
+        fund_retriever = vector_store.as_retriever(
+            search_kwargs={"k": 4, "filter": customer_filter(code.group(0))})
+        initial_relevant_docs = await asyncio.to_thread(fund_retriever.invoke, query)
+    elif FUND_WORDS.search(query):
+        # A question about funds in general ("which funds hold AMD?"): long reports on the same
+        # subject would crowd the factsheets out of the candidates, so search the factsheets too.
+        factsheet_retriever = vector_store.as_retriever(
+            search_kwargs={"k": 6, "filter": customer_filter(factsheets_only=True)})
+        initial_relevant_docs = await asyncio.to_thread(factsheet_retriever.invoke, query)
+    retriever = vector_store.as_retriever(search_kwargs={"k": CANDIDATES, "filter": customer_filter()})
+    seen = {d.page_content for d in initial_relevant_docs}
+    initial_relevant_docs += [d for d in await asyncio.to_thread(retriever.invoke, query)
+                              if d.page_content not in seen]
+    if not initial_relevant_docs:
+        return []
+    reranker = get_reranker_model()
+    sentence_pairs = [[query, doc.page_content] for doc in initial_relevant_docs]
+    logger.info("Performing re-ranking...")
+    start_time = time.time()
+    scores = await asyncio.to_thread(reranker.predict, sentence_pairs)
+    logger.info(f"Re-ranking completed in {time.time() - start_time:.2f} seconds.")
+    return sorted(zip(initial_relevant_docs, scores), key=lambda x: x[1], reverse=True)[:top]
 
 
 @tool
@@ -45,141 +88,21 @@ async def retrieve_from_reports(query: str) -> str:
     """
     logger.info(f"Executing retrieve_from_reports tool with query: {query}")
     try:
-        vector_store = get_vector_store()
-        # Retrieve more documents initially for re-ranking
-        retriever = vector_store.as_retriever(search_kwargs={"k": 10})
-        
-        initial_relevant_docs = await asyncio.to_thread(retriever.invoke, query)
-        
-        if not initial_relevant_docs:
+        top_reranked_docs = [doc for doc, _ in await rank_customer_passages(query)]
+        if not top_reranked_docs:
             return "No relevant information found in the uploaded reports."
-        
-        # Prepare documents for re-ranking
-        passages = [doc.page_content for doc in initial_relevant_docs]
-        
-        # Get the re-ranker model
-        reranker = get_reranker_model()
-        
-        # Create pairs of (query, passage) for the re-ranker
-        sentence_pairs = [[query, passage] for passage in passages]
-        
-        # Score the pairs
-        # The scores indicate relevance, higher is better
-        logger.info("Performing re-ranking...")
-        start_time = time.time()
-        scores = await asyncio.to_thread(reranker.predict, sentence_pairs)
-        end_time = time.time()
-        logger.info(f"Re-ranking completed in {end_time - start_time:.2f} seconds.")
-        
-        # Combine documents with their scores and sort
-        scored_docs = sorted(zip(initial_relevant_docs, scores), key=lambda x: x[1], reverse=True)
-        
-        # Select the top 3 re-ranked documents
-        top_reranked_docs = [doc for doc, score in scored_docs[:3]]
 
         # Format the output
-        formatted_output = "\n\n---\n\n".join([
-            f"Source: {doc.metadata.get('source', 'N/A')}, Page: {doc.metadata.get('page', 'N/A')}\n\n{doc.page_content}"
-            for doc in top_reranked_docs
-        ])
+        formatted_output = CHUNK_SEPARATOR.join(
+            format_passage(doc.metadata, doc.page_content) for doc in top_reranked_docs)
         
         return f"Retrieved the following re-ranked information from uploaded reports:\n\n{formatted_output}"
     except Exception as e:
         raise ToolException(f"Error retrieving from reports with re-ranking: {e}")
 
 
-@tool
-async def get_stock_price(symbol: str) -> str:
-    """
-    Get the latest stock price data for a given symbol.
-    :param symbol: The stock symbol, e.g., AAPL for Apple.
-    """
-    logger.info(f"Executing get_stock_price tool for symbol: {symbol}")
-    try:
-        ticker = await asyncio.to_thread(yf.Ticker, symbol)
-        # Use history() to get the most recent data
-        hist = await asyncio.to_thread(ticker.history, period="1d")
-        if hist.empty:
-            raise ToolException(f"Could not find price data for symbol: {symbol}. The symbol may be invalid.")
-        
-        latest_price_info = hist.iloc[-1]
-        return f"""Latest price data for {symbol}:
-Open: {latest_price_info['Open']:.2f}
-High: {latest_price_info['High']:.2f}
-Low: {latest_price_info['Low']:.2f}
-Close: {latest_price_info['Close']:.2f}
-Volume: {latest_price_info['Volume']}
-"""
-    except Exception as e:
-        raise ToolException(f"Error fetching stock price for {symbol}: {e}")
-
-
-@tool
-async def get_financial_statements(symbol: str) -> str:
-    """
-    Get the most recent annual financial statements (Income Statement, Balance Sheet, and Cash Flow) for a given stock symbol.
-    :param symbol: The stock symbol, e.g., AAPL for Apple.
-    """
-    logger.info(f"Executing get_financial_statements tool for symbol: {symbol}")
-    try:
-        ticker = await asyncio.to_thread(yf.Ticker, symbol)
-        
-        # Fetch annual data
-        income_stmt = await asyncio.to_thread(getattr, ticker, 'income_stmt')
-        balance_sheet = await asyncio.to_thread(getattr, ticker, 'balance_sheet')
-        cash_flow = await asyncio.to_thread(getattr, ticker, 'cashflow')
-        
-        if income_stmt.empty and balance_sheet.empty and cash_flow.empty:
-            raise ToolException(f"Could not find financial statements for symbol: {symbol}. The symbol may be invalid or data may not be available.")
-
-        response = f"Financial Statements for {symbol} (Most Recent Year):\n\n"
-        
-        if not income_stmt.empty:
-            response += "--- Income Statement ---\n"
-            response += await asyncio.to_thread(income_stmt.iloc[:, 0].to_string)
-            response += "\n\n"
-        else:
-            response += "--- Income Statement not available ---\n\n"
-
-        if not balance_sheet.empty:
-            response += "--- Balance Sheet ---\n"
-            response += await asyncio.to_thread(balance_sheet.iloc[:, 0].to_string)
-            response += "\n\n"
-        else:
-            response += "--- Balance Sheet not available ---\n\n"
-            
-        if not cash_flow.empty:
-            response += "--- Cash Flow Statement ---\n"
-            response += await asyncio.to_thread(cash_flow.iloc[:, 0].to_string)
-            response += "\n"
-        else:
-            response += "--- Cash Flow Statement not available ---\n"
-            
-        return response
-    except Exception as e:
-        raise ToolException(f"Error fetching financial statements for {symbol}: {e}")
-
-
-@tool
-async def web_search(query: str) -> str:
-    """
-    Perform a web search for a given query and return the top 5 results.
-    Useful for finding recent news, analyst ratings, or other relevant information.
-    :param query: The search query.
-    """
-    logger.info(f"Executing web_search tool with query: {query}")
-    try:
-        with DDGS() as ddgs:
-            results = await asyncio.to_thread(list, ddgs.text(query, max_results=5))
-            if not results:
-                return "No results found."
-            
-            return "\n\n".join([f"Title: {r['title']}\nURL: {r['href']}\nSnippet: {r['body']}" for r in results])
-    except Exception as e:
-        raise ToolException(f"Error performing web search for query '{query}': {e}")
-
-
 from app.tools.memory_tools import get_user_profile, save_memory, recall_memories
 
-# Unified tool registry for the agent.
-tools = [get_stock_price, get_financial_statements, retrieve_from_reports, get_user_profile, save_memory, recall_memories]
+# Unified tool registry for the agent. Account and fund data come from the MCP server (mcp_client);
+# live market data and web search are deliberately out of scope for a fund-marketplace assistant.
+tools = [retrieve_from_reports, get_user_profile, save_memory, recall_memories]

@@ -4,6 +4,22 @@ from unittest.mock import AsyncMock, MagicMock
 
 # Import the FastAPI application instance
 from app.main import app
+from app.core.auth import Principal, get_principal
+
+RAG_PERMISSIONS = frozenset({"rag:view", "rag:search", "rag:upload", "rag:delete"})
+
+
+@pytest.fixture(autouse=True)
+def authenticated_caller():
+    """Route tests run as a logged-in user who also holds the RAG admin permissions.
+
+    Authentication itself is tested in tests/security, against real signed tokens.
+    """
+    app.dependency_overrides[get_principal] = lambda: Principal(
+        username="test_user_1", user_id="test_user_1", authorities=RAG_PERMISSIONS)
+    yield
+    app.dependency_overrides.pop(get_principal, None)
+
 
 @pytest.fixture
 def client() -> TestClient:

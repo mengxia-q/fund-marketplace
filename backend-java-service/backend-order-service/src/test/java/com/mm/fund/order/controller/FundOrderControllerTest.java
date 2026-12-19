@@ -3,12 +3,15 @@ package com.mm.fund.order.controller;
 import com.mm.fund.common.entity.FundOrder;
 import com.mm.fund.order.dto.CreateOrderRequest;
 import com.mm.fund.order.service.FundOrderService;
+import com.mm.fund.util.JwtUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.ArgumentCaptor;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -19,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +31,11 @@ class FundOrderControllerTest {
 
     @Mock
     private FundOrderService fundOrderService;
+
+    @Mock
+    private JwtUtil jwtUtil;
+
+    private static final String AUTH = "Bearer tok";
 
     @InjectMocks
     private FundOrderController fundOrderController;
@@ -43,36 +52,55 @@ class FundOrderControllerTest {
     }
 
     @Test
-    void testCreateOrder() {
+    void createOrderIsPlacedForTheTokenUser() {
         CreateOrderRequest request = new CreateOrderRequest();
-        request.setUserId(1L);
         request.setFundCode("FUND001");
         request.setTransactionType(0);
         request.setAmount(new BigDecimal("1000"));
         request.setShares(new BigDecimal("100"));
 
+        when(jwtUtil.extractUserIdFromBearer(AUTH)).thenReturn(1L);
         when(fundOrderService.createOrder(any(FundOrder.class))).thenReturn(order);
 
-        FundOrder result = fundOrderController.createOrder(request);
+        FundOrder result = fundOrderController.createOrder(AUTH, request);
         assertNotNull(result);
-        verify(fundOrderService).createOrder(any(FundOrder.class));
+        ArgumentCaptor<FundOrder> placed = ArgumentCaptor.forClass(FundOrder.class);
+        verify(fundOrderService).createOrder(placed.capture());
+        assertEquals(1L, placed.getValue().getUserId());
     }
 
     @Test
-    void testGetOrderById() {
+    void createOrderWithoutUserTokenIsRejected() {
+        when(jwtUtil.extractUserIdFromBearer("Bearer admintok")).thenReturn(null);
+
+        assertThrows(ResponseStatusException.class,
+                () -> fundOrderController.createOrder("Bearer admintok", new CreateOrderRequest()));
+        verify(fundOrderService, never()).createOrder(any());
+    }
+
+    @Test
+    void ownOrderIsReturned() {
+        when(jwtUtil.extractUserIdFromBearer(AUTH)).thenReturn(1L);
         when(fundOrderService.findOrderById("1")).thenReturn(order);
 
-        FundOrder result = fundOrderController.getOrderById("1");
-        assertNotNull(result);
+        FundOrder result = fundOrderController.getMyOrderById(AUTH, "1");
         assertEquals("1", result.getId());
-        verify(fundOrderService).findOrderById("1");
     }
 
     @Test
-    void testGetOrdersByUserId() {
+    void someoneElsesOrderIsNotFound() {
+        when(jwtUtil.extractUserIdFromBearer(AUTH)).thenReturn(2L);
+        when(fundOrderService.findOrderById("1")).thenReturn(order); // owned by user 1
+
+        assertThrows(ResponseStatusException.class, () -> fundOrderController.getMyOrderById(AUTH, "1"));
+    }
+
+    @Test
+    void myOrdersUseTheTokenUser() {
+        when(jwtUtil.extractUserIdFromBearer(AUTH)).thenReturn(1L);
         when(fundOrderService.findOrdersByUserId(1L)).thenReturn(Arrays.asList(order));
 
-        List<FundOrder> result = fundOrderController.getOrdersByUserId(1L);
+        List<FundOrder> result = fundOrderController.getMyOrders(AUTH);
         assertEquals(1, result.size());
         verify(fundOrderService).findOrdersByUserId(1L);
     }

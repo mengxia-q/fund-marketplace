@@ -29,6 +29,11 @@ public class JwtUtil {
     @Value("${jwt.refresh-token-expiration:604800000}") // 7 days in milliseconds
     private Long REFRESH_TOKEN_EXPIRATION;
 
+    // Distinguishes access from refresh tokens, so a 7-day refresh token cannot be used as an access token.
+    private static final String TOKEN_TYPE_CLAIM = "type";
+    private static final String ACCESS_TYPE = "access";
+    private static final String REFRESH_TYPE = "refresh";
+
     private Key getSigningKey() {
         return Keys.hmacShaKeyFor(SECRET_KEY.getBytes());
     }
@@ -74,6 +79,7 @@ public class JwtUtil {
     public String generateAccessToken(String username, Long userId, List<String> authorities) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("authorities", authorities);
+        claims.put(TOKEN_TYPE_CLAIM, ACCESS_TYPE);
         if (userId != null) {
             claims.put("userId", userId);
         }
@@ -83,6 +89,7 @@ public class JwtUtil {
     public String generateRefreshToken(String username, List<String> authorities) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("authorities", authorities);
+        claims.put(TOKEN_TYPE_CLAIM, REFRESH_TYPE);
         return createToken(claims, username, REFRESH_TOKEN_EXPIRATION);
     }
 
@@ -101,23 +108,28 @@ public class JwtUtil {
         return (extractedUsername.equals(username) && !isTokenExpired(token));
     }
 
+    /** An access token is any valid token that is not a refresh token. */
     public Boolean validateAccessToken(String token, String username) {
-        return validateToken(token, username);
+        return validateToken(token, username) && !REFRESH_TYPE.equals(extractClaim(token, c -> c.get(TOKEN_TYPE_CLAIM)));
     }
 
     public Boolean validateRefreshToken(String token, String username) {
-        return validateToken(token, username);
+        return validateToken(token, username) && !ACCESS_TYPE.equals(extractClaim(token, c -> c.get(TOKEN_TYPE_CLAIM)));
+    }
+
+    /** The userId claim of an "Authorization: Bearer ..." header, or null if there is none. */
+    public Long extractUserIdFromBearer(String authorizationHeader) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            return null;
+        }
+        return extractUserId(authorizationHeader.substring(7));
     }
 
     public Long extractUserId(String token) {
         final Claims claims = extractAllClaims(token);
         Object userId = claims.get("userId");
-        if (userId != null) {
-            if (userId instanceof Integer) {
-                return ((Integer) userId).longValue();
-            } else if (userId instanceof Long) {
-                return (Long) userId;
-            }
+        if (userId instanceof Number) {
+            return ((Number) userId).longValue();
         }
         return null;
     }

@@ -154,9 +154,9 @@ Base Path: `/public/user`
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/public/order/create` | Create a new buy/sell order |
-| GET | `/public/order/{id}` | Get order details by ID |
-| GET | `/public/order/user/{userId}` | Get all orders for a user |
+| POST | `/order/create` | Create a buy/sell order for the logged-in user (user from the token) |
+| GET | `/order/{id}` | Get one of the logged-in user's orders by ID |
+| GET | `/order/my` | Get all orders of the logged-in user |
 
 **Admin Endpoints** (Requires `order:view` or `order:edit`)
 
@@ -166,12 +166,18 @@ Base Path: `/public/user`
 | PUT | `/admin/order/update-status/{id}` | Update order status |
 
 ### 💰 Asset Service (Port: 8082)
-Base Path: `/public/asset`
+Base Path: `/asset` (requires a user access token; the user is taken from the token)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/holdings/{userId}` | Get user's current holdings and PnL |
-| GET | `/total/{userId}` | Get user's total asset summary |
+| GET | `/holdings` | The logged-in user's current holdings and PnL |
+| GET | `/total` | The logged-in user's total asset summary |
+
+Internal (service-to-service, not routed by the gateway; requires the `X-Internal-Token` header):
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/internal/asset/holdings/{userId}` | Holdings for a user, called by the MCP server on behalf of the authenticated chat user |
 
 ### 🛡️ Admin Service (Port: 8080)
 
@@ -265,7 +271,7 @@ graph LR
 
 ## 🗄️ Database Schema (MySQL)
 
-**Note**: This is a simplified overview. For the full DDL and column definitions, please refer to the [SQL Script](../sql-script/mysql-schema.sql).
+**Note**: This is a simplified overview. For the full DDL and column definitions, please refer to the [SQL Script](../sql-script/mysql/01-schema.sql).
 
 ### Core Tables
 
@@ -281,10 +287,4 @@ graph LR
 
 ## 📄 License
 
-This project is for personal portfolio demonstration purposes.
-
-
----
-<div align="center">
-    <p>Copyright © 2026 Fund Marketplace. All rights reserved.</p>
-</div>
+[MIT](../LICENSE)

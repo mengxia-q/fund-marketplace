@@ -1,86 +1,76 @@
-.fund-detail-page {
-    padding-bottom: 80px;
+.fd-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
 }
 
-.fund-header {
-    padding: 20px;
-    background: var(--color-surface);
+.fd-head h1 { margin: 8px 0 4px; font-size: 28px; font-weight: 650; letter-spacing: -0.015em; }
+.fd-tags { display: flex; align-items: center; gap: 8px; }
+.fd-price { text-align: right; }
+.fd-nav { font-size: 34px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
+
+.fund-type-tag.Index { background: #e8effc; color: #1d4ed8; }
+.fund-type-tag.Equity { background: #f1ecfb; color: #6d28d9; }
+.fund-type-tag.Hybrid { background: #fdf1e3; color: #b45309; }
+.fund-type-tag.Bond { background: #e6f4ee; color: #0f766e; }
+
+.fd-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.fd-side { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 16px; }
+
+.fd-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.fund-title {
-    font-size: 20px;
-    font-weight: 600;
-    margin-bottom: 12px;
+.fd-facts.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.fd-facts > div {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-soft);
+  border-right: 1px solid var(--border-soft);
 }
 
-.fund-price-row {
-    display: flex;
-    align-items: baseline;
-    margin-top: 16px;
+.fd-facts dt { font-size: 12px; color: var(--text-3); margin-bottom: 4px; }
+.fd-facts dd { margin: 0; font-weight: 550; }
+
+.fd-ask-title { font-weight: 600; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+.fd-ask p { margin: 0 0 14px; font-size: 13px; color: var(--text-2); line-height: 1.55; }
+
+@media (max-width: 1024px) {
+  .fd-grid { grid-template-columns: 1fr; }
+  .fd-side { position: static; }
 }
 
-.fund-price {
-    font-size: 32px;
-    font-weight: 700;
-    font-family: 'Roboto Mono', monospace;
-    margin-right: 12px;
+@media (max-width: 767px) {
+  .fd-head { align-items: flex-start; }
+  .fd-head h1 { font-size: 22px; }
+  .fd-price { text-align: left; }
+  .fd-nav { font-size: 26px; }
+  .fd-facts, .fd-facts.four { grid-template-columns: 1fr 1fr; }
 }
 
-.fund-change {
-    font-size: 18px;
-    font-weight: 500;
+/* Navy header band */
+.fd-head {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 32px;
+  border-radius: 14px;
+  color: #fff;
+  align-items: center;
+  background:
+    radial-gradient(600px 240px at 100% 0%, rgba(176, 141, 87, 0.30), transparent 60%),
+    linear-gradient(135deg, #0b2545 0%, #13315c 100%);
+  box-shadow: 0 12px 32px rgba(11, 37, 69, 0.18);
 }
-
-.chart-section {
-    margin-top: 12px;
-    background: var(--color-surface);
-    padding: 20px 0;
-}
-
-.period-selector {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 16px;
-}
-
-.period-item {
-    padding: 4px 12px;
-    margin: 0 4px;
-    border-radius: 16px;
-    font-size: 14px;
-    color: var(--color-text-secondary);
-    cursor: pointer;
-}
-
-.period-item.active {
-    background: var(--color-surface-variant);
-    color: var(--color-primary);
-    font-weight: 500;
-}
-
-.fund-info-section {
-    margin-top: 12px;
-    background: var(--color-surface);
-    padding: 20px;
-}
-
-.info-row {
-    display: flex;
-    justify-content: space-between;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-text-secondary);
-}
-
-.action-bar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: var(--color-surface);
-    padding: 12px 20px;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
-    display: flex;
-    border-top: 1px solid var(--color-border);
-    z-index: 100;
-}
+.fd-head h1 { color: #fff; }
+.fd-head .faint { color: rgba(255, 255, 255, 0.6) !important; }
+.fd-head .fd-nav { color: #fff; }
+.fd-head .up { color: #6ee7b7 !important; }
+.fd-head .down { color: #fdba74 !important; }
+.fd-head .ant-tag { border: 0; }
+.fd-head .fd-tags .faint { color: rgba(255, 255, 255, 0.7) !important; }
+@media (max-width: 767px) { .fd-head { padding: 20px; } }

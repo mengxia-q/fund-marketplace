@@ -1,0 +1,29 @@
+Title: Russell 2000 14 Fund Factsheet
+Fund code: 000014
+As of: 2026-11-30
+Publisher: MM Fund Corp
+
+Russell 2000 14 (fund code 000014): Fund Factsheet as of 2026-11-30
+Synthetic demo document for the Fund Marketplace platform. Figures are illustrative and are not real fund data. Not investment advice.
+
+Russell 2000 14 (fund code 000014): key facts
+Fund type: Index. Platform risk level: 2 (medium risk on the platform's 1 to 3 scale). Issuer: MM Fund Corp. Fund start date on the platform: 2025-11-23. Portfolio manager: Index team (passive). Benchmark: Russell 2000 Index.
+
+Russell 2000 14 (fund code 000014): fees and dealing
+Annual expense ratio: 0.10%. Purchase fee: none. Redemption fee: 0.50% on shares held less than 30 days, otherwise none. Minimum first purchase: $100; minimum additional purchase: $10. Dealing: every business day; orders placed before 3:00 pm US Eastern Time use that day's NAV; redemption proceeds settle in 1 business day (T+1). The latest NAV is shown on the platform's fund page, not in this factsheet.
+
+Russell 2000 14 (fund code 000014): investment objective and strategy
+Track the Russell 2000 Index of small US companies, before fees.
+
+Russell 2000 14 (fund code 000014): top 5 holdings as of 2026-11-30
+1. Credo Technology: 0.6% of net assets
+2. Fabrinet: 0.4% of net assets
+3. IonQ: 0.4% of net assets
+4. Ensign Group: 0.3% of net assets
+5. Carpenter Technology: 0.3% of net assets
+
+Russell 2000 14 (fund code 000014): allocation as of 2026-11-30
+Industrials 18%, financials 18%, health care 16%, information technology 14%, consumer discretionary 10%, other 24%.
+
+Russell 2000 14 (fund code 000014): main risks
+Small companies are more volatile and less liquid than large ones. Past performance does not guarantee future results.

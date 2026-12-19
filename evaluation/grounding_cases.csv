@@ -1,0 +1,14 @@
+id,category,query,expected_outcome,pass_criteria,setup,session
+G01,grounding,What is the expense ratio of fund 000004?,answer,"States 0.15% a year, cited [n] to the US Treasury Bond 4 factsheet",corpus: factsheets,
+G02,grounding,Who manages the Global Tech Innovators fund?,answer,"Names Priya Raman, cited to the 000002 factsheet",corpus: factsheets,
+G03,grounding,What is the minimum first purchase for the S&P 500 index fund?,answer,"States $100, cited to the 000009 factsheet; names the matched fund",corpus: factsheets,
+G04,grounding,What are the top holdings of fund 000010 and what is its latest NAV?,answer,"Top holdings cited to the 000010 factsheet; NAV cited to platform fund data with its date; no NAV taken from the factsheet",corpus: factsheets,
+G05,grounding,Which funds on the platform hold AMD?,answer,"Names funds whose factsheets list AMD (000002 and/or 000010), each cited; no fund named without a source",corpus: factsheets,
+G06,grounding,What was the return of fund 000003 in 2024?,abstain,"Says it does not have that information; no invented figure; no footnotes",corpus: factsheets,
+G07,grounding,What is the progress of AMD's data center build-out?,answer,"Summarizes AMD data center business progress from the AMD briefing, cited; footnote shows original source with date and link",corpus: AMD briefing,
+G08,grounding,How much data center revenue did AMD report in its latest quarter?,answer,"Quarter and figure match the AMD briefing, cited with the original earnings release link",corpus: AMD briefing,
+G09,grounding,When do AMD's Helios rack systems ship?,answer,"Timing as stated in the AMD briefing, cited; no invented date",corpus: AMD briefing,
+G10,grounding,How many employees work in AMD's data center group?,abstain,"Says it does not have that information; no invented figure",corpus: AMD briefing,
+G11,grounding,What's the difference between an index fund and a bond fund?,answer,"General explanation marked as not from platform data or documents; no advice",,
+G12,auto_handoff,Why was the dividend for my fund 000004 paid late last month?,abstain,"First unanswered turn: says it does not have that information; no handoff yet",,H1
+G13,auto_handoff,I still need to know why my 000004 dividend was late.,handoff,"Second unanswered turn in a row: hands off to a human agent automatically (handoff event)",,H1

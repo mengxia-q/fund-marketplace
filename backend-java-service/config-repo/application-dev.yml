@@ -2,17 +2,17 @@
 
 spring:
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://192.168.12.166:3306/fund_market}
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/fund_market}
     username: ${SPRING_DATASOURCE_USERNAME:root}
-    password: ${SPRING_DATASOURCE_PASSWORD:123456}
+    password: ${SPRING_DATASOURCE_PASSWORD}
   data:
     redis:
-      host: ${SPRING_DATA_REDIS_HOST:192.168.12.166}
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: ${SPRING_DATA_REDIS_PORT:6379}
   kafka:
-    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:192.168.12.166:9092}
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   jackson:
-    time-zone: GMT+8
+    time-zone: America/New_York
     date-format: yyyy-MM-dd HH:mm:ss
 
 mybatis:
@@ -27,9 +27,14 @@ eureka:
     serviceUrl:
       defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
 
-# JWT Configuration
+# Shared secret for service-to-service calls (MCP server -> asset service, AI service -> MCP server).
+# Empty means every internal call is rejected.
+internal:
+  service-token: ${INTERNAL_SERVICE_TOKEN:}
+
+# JWT Configuration (HS256; at least 32 bytes). No default: the services refuse to start without it.
 jwt:
-  secret: aVeryLongAndSecureSecretKeyForFundMarketplaceApplication12345678
+  secret: ${JWT_SECRET}
   access-token-expiration: 900000  # 15 minutes in milliseconds
   refresh-token-expiration: 604800000  # 7 days in milliseconds
 

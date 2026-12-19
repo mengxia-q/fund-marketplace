@@ -50,7 +50,7 @@ async def test_astream_agent_events():
     # Mock astream_events to yield some simulated events
     async def mock_astream_events(*args, **kwargs):
         # Tool start
-        yield {"event": "on_tool_start", "name": "get_stock_price", "data": {"name": "get_stock_price"}}
+        yield {"event": "on_tool_start", "name": "retrieve_from_reports", "data": {"name": "retrieve_from_reports"}}
         # Model streaming
         yield {
             "event": "on_chat_model_stream", 
@@ -62,6 +62,9 @@ async def test_astream_agent_events():
             "metadata": {"langgraph_node": "generator"},
             "data": {"chunk": " $100"}
         }
+        # The answer node's checked output
+        yield {"event": "on_chain_end", "name": "generator", "metadata": {},
+               "data": {"output": {"messages": [AIMessage(content="Fund NAV is $1.42")]}}}
 
     mock_agent.astream_events = mock_astream_events
 
@@ -70,16 +73,17 @@ async def test_astream_agent_events():
         events.append(e)
 
     # Verify we got the init event, tool event, stream events, and end event
-    assert len(events) >= 5
+    assert len(events) == 4  # init, tool, answer, end
     assert "event: session_init" in events[0]
     
     tool_events = [e for e in events if "on_tool_start" in e]
     assert len(tool_events) == 1
-    assert "get_stock_price" in tool_events[0]
+    assert "retrieve_from_reports" in tool_events[0]
     
+    # Raw model tokens are not forwarded; the checked answer is sent once.
     model_events = [e for e in events if "on_chat_model_stream" in e]
-    assert len(model_events) == 2
-    assert "Stock price is" in model_events[0]
-    assert "$100" in model_events[1]
+    assert len(model_events) == 1
+    assert "Fund NAV is $1.42" in model_events[0]
+    assert not any("Stock price is" in e for e in events)
 
     assert "event: end" in events[-1]

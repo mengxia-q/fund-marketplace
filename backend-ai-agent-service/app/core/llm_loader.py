@@ -1,9 +1,30 @@
+from typing import Optional
 from functools import lru_cache
 from loguru import logger
 from langchain_core.language_models import BaseChatModel
+from app.core.usage import usage_logger
 from typing import Any # Import Any for settings type hint
 
 # from app.core.config import settings # Removed global import
+
+
+# The SDK's own retries back off for minutes on a 429 or 503, so a turn hits its 120 s timeout before
+# the agent's retry and fallback model (basic_agent.resilient) get a chance. Keep the SDK short.
+GEMINI_MAX_RETRIES = 1
+GEMINI_TIMEOUT_S = 60
+
+
+def get_fallback_llm(settings: Any) -> Optional[BaseChatModel]:
+    """A second Gemini model for when the main one is unavailable; None if not configured."""
+    name = getattr(settings, "gemini_fallback_model_name", "")
+    if settings.llm_provider != "gemini" or not name or name == settings.gemini_model_name:
+        return None
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    logger.info(f"Fallback Gemini LLM: {name}")
+    return ChatGoogleGenerativeAI(model=name, google_api_key=settings.google_api_key,
+                                  temperature=settings.llm_temperature, streaming=True,
+                                  max_retries=GEMINI_MAX_RETRIES, timeout=GEMINI_TIMEOUT_S,
+                                  callbacks=[usage_logger])
 
 
 def get_llm(settings: Any) -> BaseChatModel:
@@ -69,6 +90,9 @@ def get_llm(settings: Any) -> BaseChatModel:
                 google_api_key=settings.google_api_key,
                 temperature=settings.llm_temperature,
                 streaming=True,
+                max_retries=GEMINI_MAX_RETRIES,
+                timeout=GEMINI_TIMEOUT_S,
+                callbacks=[usage_logger],
             )
             logger.success(f"Gemini LLM '{settings.gemini_model_name}' initialized.")
             return llm

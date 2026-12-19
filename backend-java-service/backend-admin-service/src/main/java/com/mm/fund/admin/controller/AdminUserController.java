@@ -48,6 +48,9 @@ public class AdminUserController {
     @Autowired
     private com.mm.fund.admin.client.UserFeignClient userFeignClient;
 
+    @org.springframework.beans.factory.annotation.Value("${internal.service-token:}")
+    private String internalServiceToken;
+
     // Admin User Management
     @GetMapping("/admin-list")
     @PreAuthorize("hasAuthority('user:view')")
@@ -59,7 +62,7 @@ public class AdminUserController {
     @GetMapping("/customer-list")
     @PreAuthorize("hasAuthority('user:view')")
     public java.util.List<com.mm.fund.common.entity.User> getAllCustomerUsers() {
-        return userFeignClient.getAllUsers();
+        return userFeignClient.getAllUsers(internalServiceToken);
     }
 
     @PostMapping("/create")

@@ -84,3 +84,12 @@ async def test_search_reports_success(mocker):
     assert data["results"][0]["page_content"] == "Content 1"
     assert data["results"][0]["metadata"]["source"] == "f1.txt"
     assert data["results"][0]["score"] == 0.9
+
+
+def test_txt_header_becomes_citation_metadata():
+    from app.api.upload_routes import document_header
+    text = ("Title: US Treasury Bond 4 Factsheet\nFund code: 000004\nAs of: 2026-11-30\n"
+            "Publisher: MM Fund Corp\n\nObjective: ...\nNot: a header line")
+    assert document_header(text) == {"title": "US Treasury Bond 4 Factsheet", "fund_code": "000004",
+                                      "as_of": "2026-11-30", "publisher": "MM Fund Corp"}
+    assert document_header("Plain text with no header.\nMore text.") == {}

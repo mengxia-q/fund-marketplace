@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel
 from psycopg_pool import AsyncConnectionPool # Import AsyncConnectionPool
 
+from app.core.auth import Principal, get_end_user
 from app.core.deps import get_db_pool
 from app.services.user_session_service import get_user_sessions, UserSession as ServiceUserSession
 
@@ -23,12 +24,15 @@ async def list_user_sessions(
     user_id: str, 
     limit: int = 20, 
     offset: int = 0, 
-    db_pool: AsyncConnectionPool = Depends(get_db_pool)
+    db_pool: AsyncConnectionPool = Depends(get_db_pool),
+    principal: Principal = Depends(get_end_user),
 ) -> List[UserSessionResponse]:
     """
-    Retrieves a list of all chat sessions associated with a specific user ID.
+    Retrieves the caller's own chat sessions. The user_id in the path must match the token.
     Supports pagination via limit and offset.
     """
+    if user_id != principal.user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot list another user's sessions")
     try:
         sessions = await get_user_sessions(db_pool, user_id, limit, offset)
         # Convert ServiceUserSession objects to UserSessionResponse Pydantic models

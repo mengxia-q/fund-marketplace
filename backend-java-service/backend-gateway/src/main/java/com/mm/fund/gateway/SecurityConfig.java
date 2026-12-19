@@ -26,6 +26,9 @@ public class SecurityConfig {
                 http
                                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                                 .authorizeExchange(exchange -> exchange
+                                                // Service-to-service endpoints are never reachable from outside,
+                                                // including through the discovery-locator routes (/<service>/internal/**)
+                                                .pathMatchers("/internal/**", "/*/internal/**").denyAll()
                                                 // Public endpoints, no authentication required (use /** to match all
                                                 // sub-paths)
                                                 .pathMatchers(
@@ -37,7 +40,7 @@ public class SecurityConfig {
                                                                 "/actuator/info",
                                                                 "/swagger-ui/**",
                                                                 "/v3/api-docs/**",
-                                                                "/api/v1/**",
+                                                                // /api/v1/** (AI assistant) now requires a valid token
                                                                 "/api/support/**",
                                                                 "/ws/support/**") // Allow WebSocket connections (auth
                                                                                   // handled by service)

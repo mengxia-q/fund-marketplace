@@ -1,0 +1,1029 @@
+diff --git a/backend-ai-agent-service/app/agents/basic_agent.py b/backend-ai-agent-service/app/agents/basic_agent.py
+index d408f9e..ef01284 100644
+--- a/backend-ai-agent-service/app/agents/basic_agent.py
++++ b/backend-ai-agent-service/app/agents/basic_agent.py
+@@ -2,7 +2,7 @@ import operator
+ from typing import TypedDict, Annotated, Literal, Any
+ 
+ from loguru import logger
+-from langchain_core.messages import BaseMessage, AIMessage, ToolMessage
++from langchain_core.messages import BaseMessage, AIMessage, HumanMessage, ToolMessage
+ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+ from langchain_core.runnables import Runnable
+ from langchain_ollama import ChatOllama
+@@ -15,12 +15,32 @@ from app.tools.handoff import handoff_to_human
+ 
+ 
+ 
++def message_text(message) -> str:
++    """Plain text of a message. Newer model integrations return content as a list of blocks
++    (text, thinking, signatures) instead of a string."""
++    content = getattr(message, "content", message)
++    if isinstance(content, str):
++        return content
++    if isinstance(content, list):
++        return "".join(p if isinstance(p, str) else p.get("text", "") for p in content
++                       if isinstance(p, str) or (isinstance(p, dict) and p.get("type", "text") == "text"))
++    return str(content or "")
++
++
+ class AgentState(TypedDict):
+     messages: Annotated[list, operator.add]
+     intent: str  # "query" | "talk_human" | "general_chat"
+     output_mode: str  # "direct" | "report" | "human_direct"
+     user_id: str
+     arguments: dict  # Reserved for future use
++    # The reflector's verdict is kept out of `messages`: a history that ends with a model turn is
++    # rejected by Gemini ("Requests ending with a model turn are not supported").
++    reflection: str
++    replans: int
++
++
++# Step limit: after this many replans the agent answers with what it has.
++MAX_REPLANS = 2
+ 
+ 
+ # --- Intent to output mode mapping ---
+@@ -113,8 +133,8 @@ def intent_node(state: AgentState, llm: Runnable):
+     elif llm.__class__.__name__ == "ChatOpenAI":
+         json_llm = llm.bind(response_format={"type": "json_object"})  # OpenAI JSON mode
+     else:
+-        # Gemini compatible JSON output
+-        json_llm = llm.bind(model_kwargs={"response_mime_type": "application/json"})
++        # Gemini JSON mode (langchain-google-genai 4.x rejects it inside model_kwargs)
++        json_llm = llm.bind(response_mime_type="application/json")
+ 
+     resp = (ChatPromptTemplate.from_messages([
+         ("system", INTENT_SYSTEM_PROMPT),
+@@ -123,11 +143,11 @@ def intent_node(state: AgentState, llm: Runnable):
+ 
+     import json
+ 
+-    content = resp.content.strip()
++    content = message_text(resp).strip()
+     
+     if not content:
+         logger.warning("Intent node received empty response. Falling back to 'general_chat'.")
+-        return {"intent": "general_chat", "output_mode": "direct", "arguments": {}}
++        return {"intent": "general_chat", "output_mode": "direct", "arguments": {}, "reflection": "", "replans": 0}
+ 
+     # Extract JSON by finding the first '{' and last '}'
+     first_brace = content.find('{')
+@@ -141,10 +161,10 @@ def intent_node(state: AgentState, llm: Runnable):
+         output_mode = INTENT_TO_OUTPUT_MODE.get(intent, "report")
+         arguments = data.get("arguments", {})
+         logger.info(f"Router classified: intent={intent}, output_mode={output_mode}")
+-        return {"intent": intent, "output_mode": output_mode, "arguments": arguments}
++        return {"intent": intent, "output_mode": output_mode, "arguments": arguments, "reflection": "", "replans": 0}
+     except Exception as e:
+         logger.warning(f"Intent JSON parse failed: {e}. Content: {content}. Falling back to 'query'.")
+-        return {"intent": "query", "output_mode": "report", "arguments": {}}
++        return {"intent": "query", "output_mode": "report", "arguments": {}, "reflection": "", "replans": 0}
+ 
+ 
+ def human_trigger_node(state: AgentState):
+@@ -157,7 +177,7 @@ def human_trigger_node(state: AgentState):
+     
+     # Use the last user message as the reason
+     last_msg = state["messages"][-1]
+-    reason = last_msg.content if hasattr(last_msg, "content") else "User requested human agent"
++    reason = message_text(last_msg) or "User requested human agent"
+     
+     tool_call = {
+         "name": "handoff_to_human",
+@@ -183,6 +203,11 @@ def plan_node(state: AgentState, planner_llm: Runnable):
+     Node that creates a plan of which tools to call.
+     """
+     logger.info("Executing plan node...")
++    reflection = state.get("reflection") or ""
++    if reflection.upper().startswith("REPLAN"):
++        # Pass the reviewer's note to this call only; it is not stored as part of the conversation.
++        note = HumanMessage(content=f"(Internal review of the tool results, not from the user) {reflection}")
++        return {"messages": [planner_llm.invoke({**state, "messages": state["messages"] + [note]})]}
+     return {"messages": [planner_llm.invoke(state)]}
+ 
+ 
+@@ -207,10 +232,14 @@ def reflection_node(state: AgentState, reflection_llm: Runnable):
+         logger.debug("--- END TOOL CALL RESULTS ---")
+ 
+     try:
+-        return {"messages": [reflection_llm.invoke(state)]}
++        verdict = message_text(reflection_llm.invoke(state)).strip()
+     except Exception as e:
+         logger.error(f"Reflection LLM failed: {e}. Defaulting to CONTINUE.")
+-        return {"messages": [AIMessage(content="CONTINUE")]}
++        verdict = "CONTINUE"
++    replans = state.get("replans") or 0
++    if verdict.upper().startswith("REPLAN"):
++        replans += 1
++    return {"reflection": verdict, "replans": replans}
+ 
+ 
+ def generate_answer_node(state: AgentState, llm: Runnable):
+@@ -218,6 +247,11 @@ def generate_answer_node(state: AgentState, llm: Runnable):
+     Node that generates the final response to the user.
+     """
+     logger.info("Executing generate_answer node...")
++    last = state["messages"][-1]
++    if isinstance(last, AIMessage) and not last.tool_calls:
++        # The planner answered without tools. Use that answer: a request ending with a model
++        # turn is rejected by Gemini ("Requests ending with a model turn are not supported").
++        return {"messages": [AIMessage(content=message_text(last))]}
+     output_mode = state.get("output_mode", "report")
+     
+     if output_mode == "direct":
+@@ -257,8 +291,12 @@ def should_generate_or_replan(state: AgentState) -> Literal["generate_answer", "
+     Conditional edge that checks the output of the reflection node.
+     """
+     last_message = state["messages"][-1]
+-    logger.info(f"Reflection output: {last_message.content}")
+-    if "CONTINUE" in last_message.content.strip().upper():
++    text = state.get("reflection") or "CONTINUE"
++    logger.info(f"Reflection output: {text}")
++    if (state.get("replans") or 0) > MAX_REPLANS:
++        logger.warning(f"Replan limit ({MAX_REPLANS}) reached. Answering with the data collected so far.")
++        return "generate_answer"
++    if not text.upper().startswith("REPLAN"):
+         logger.info("Decision: Reflection complete. Proceeding to generate answer.")
+         return "generate_answer"
+     else:
+@@ -340,8 +378,14 @@ def assemble_langgraph_agent(llm: ChatOllama, checkpointer: Any, mcp_tools: list
+         }
+     )
+ 
+-    # Tools always go to the reflector
+-    workflow.add_edge("tools", "reflector")
++    # After a handoff the conversation belongs to a human agent: end the turn. Otherwise reflect.
++    def after_tools(state: AgentState):
++        last = state["messages"][-1]
++        if isinstance(last, ToolMessage) and last.name == "handoff_to_human":
++            return "end"
++        return "reflect"
++
++    workflow.add_conditional_edges("tools", after_tools, {"end": END, "reflect": "reflector"})
+ 
+     # Reflector can either proceed to generator or loop back to planner
+     workflow.add_conditional_edges(
+diff --git a/backend-ai-agent-service/app/lifespan.py b/backend-ai-agent-service/app/lifespan.py
+index e78b05e..770ede5 100644
+--- a/backend-ai-agent-service/app/lifespan.py
++++ b/backend-ai-agent-service/app/lifespan.py
+@@ -117,6 +117,8 @@ async def lifespan(app: FastAPI):
+         await mcp_client.connect()
+         mcp_tools = await mcp_client.list_tools()
+         logger.info(f"Loaded {len(mcp_tools)} MCP tools.")
++        # Tool calls open their own sessions; do not keep a long-lived one that can expire.
++        await mcp_client.close()
+ 
+         # 4) Load LLM and assemble multi-node/Agent graph, explicitly pass checkpointer for recoverability/replay
+         logger.info("Loading LLM and assembling agent...")
+diff --git a/backend-ai-agent-service/app/services/agent_service.py b/backend-ai-agent-service/app/services/agent_service.py
+index 58b9379..cd15a20 100644
+--- a/backend-ai-agent-service/app/services/agent_service.py
++++ b/backend-ai-agent-service/app/services/agent_service.py
+@@ -8,6 +8,8 @@ from langchain_core.load import dumpd
+ from langchain_core.runnables import Runnable, RunnableConfig
+ from langchain_core.messages import HumanMessage
+ 
++from app.agents.basic_agent import message_text
++
+ 
+ async def invoke_agent(agent: Runnable, query: str, session_id: str, user_id: str = "unknown") -> str:
+     """
+@@ -16,12 +18,13 @@ async def invoke_agent(agent: Runnable, query: str, session_id: str, user_id: st
+     logger.info(f"Non-stream call [session={session_id}] query='{query}'")
+ 
+     config: RunnableConfig = {"configurable": {"thread_id": session_id, "user_id": user_id}}
+-    final_state = await agent.ainvoke({"messages": [HumanMessage(content=query)]}, config)
++    # user_id is also part of the graph state (the streaming path already sets it)
++    final_state = await agent.ainvoke({"messages": [HumanMessage(content=query)], "user_id": user_id}, config)
+ 
+     for message in reversed(final_state["messages"]):
+         if isinstance(message, AIMessage):
+             logger.success(f"Got non-stream response [session={session_id}]")
+-            return message.content
++            return message_text(message)
+ 
+     raise ValueError("Agent did not produce a valid AI response.")
+ 
+@@ -96,6 +99,16 @@ def _extract_delta_from_data(data: dict) -> str | None:
+ 
+ 
+ 
++# A chat turn that has not finished after this long is ended with an apology instead of hanging.
++STREAM_TIMEOUT_S = 120
++FALLBACK_TEXT = ("Sorry, I could not complete that request right now. Please try again, "
++                 "or ask to talk to a human agent.")
++
++
++def _delta_event(text: str) -> str:
++    return f"event: on_chat_model_stream\ndata: {json.dumps({'delta': text})}\n\n"
++
++
+ async def astream_agent_events(
+     agent: Runnable, query: str, session_id: str, user_id: str = None
+ ) -> AsyncGenerator[str, None]:
+@@ -131,9 +144,19 @@ async def astream_agent_events(
+ 
+     # Start producer task
+     producer_task = asyncio.create_task(event_producer())
++    loop = asyncio.get_running_loop()
++    deadline = loop.time() + STREAM_TIMEOUT_S
++    streamed_text = False   # did any answer text reach the client?
++    final_answer = ""       # last output of the answer nodes, used if nothing was streamed
+ 
+     try:
+         while True:
++            if loop.time() > deadline:
++                logger.error(f"Stream timed out after {STREAM_TIMEOUT_S}s [session={session_id}]")
++                if not handoff_triggered:
++                    yield _delta_event(FALLBACK_TEXT)
++                    streamed_text = True
++                break
+             try:
+                 # Wait for the next event from queue with a timeout
+                 # This does NOT cancel the producer task on timeout
+@@ -144,6 +167,14 @@ async def astream_agent_events(
+                 if isinstance(payload, Exception):
+                     logger.error(f"Stream error received: {payload}")
+                     break
++
++                # Remember what the answer nodes returned, in case it was never streamed
++                # (for example the generator's fallback message after a model error).
++                if payload.get("event") == "on_chain_end" and payload.get("name") in ("generator", "general_chat"):
++                    output = (payload.get("data") or {}).get("output") or {}
++                    messages = output.get("messages") if isinstance(output, dict) else None
++                    if messages:
++                        final_answer = message_text(messages[-1])
+                 
+                 event = payload
+                 event_name = event.get("event", "")
+@@ -172,6 +203,7 @@ async def astream_agent_events(
+ 
+                     if delta:
+                         sse_data["delta"] = delta
++                        streamed_text = True
+ 
+                 # 2. If a tool is starting, send that information.
+                 elif event_name == "on_tool_start":
+@@ -221,4 +253,7 @@ async def astream_agent_events(
+         # Ensure producer task is cancelled if we exit early
+         if not producer_task.done():
+             producer_task.cancel()
++        # Never end a turn with an empty reply: send the answer node's output, or an apology.
++        if not streamed_text and not handoff_triggered:
++            yield _delta_event(final_answer or FALLBACK_TEXT)
+         yield "event: end\ndata: {}\n\n"
+\ No newline at end of file
+diff --git a/backend-ai-agent-service/app/services/mcp_client.py b/backend-ai-agent-service/app/services/mcp_client.py
+index 97fda1a..a887fb3 100644
+--- a/backend-ai-agent-service/app/services/mcp_client.py
++++ b/backend-ai-agent-service/app/services/mcp_client.py
+@@ -11,7 +11,17 @@ from pydantic import BaseModel, Field
+ from app.core.config import settings
+ from loguru import logger
+ 
++# A tool call that takes longer than this is abandoned, so a stuck MCP server cannot hang a chat.
++TOOL_CALL_TIMEOUT_S = 30
++
++
+ class MCPClientManager:
++    """Discovers tools at startup; opens a short-lived MCP session for each tool call.
++
++    A single long-lived SSE session silently expires (the client drops the stream after
++    sse_read_timeout of inactivity and never reconnects), after which every tool call fails or
++    hangs. A session per call costs one extra round trip but cannot go stale.
++    """
+     def __init__(self, server_url: str):
+         self.server_url = server_url
+         self.session: Optional[ClientSession] = None
+@@ -70,8 +80,6 @@ class MCPClientManager:
+         from langchain_core.tools import StructuredTool
+         
+         async def _tool_func(**kwargs):
+-            if not self.session:
+-                raise RuntimeError("MCP client is not connected.")
+             try:
+                 # Normalize arguments to match tool schema
+                 # The LLM might generate snake_case args (e.g. user_id) which match our aliases,
+@@ -93,7 +101,7 @@ class MCPClientManager:
+                         normalized_args[k] = v
+                 
+                 logger.debug(f"Calling tool {tool.name} with arguments: {normalized_args} (original: {kwargs})")
+-                result = await self.session.call_tool(tool.name, arguments=normalized_args)
++                result = await asyncio.wait_for(self._call_tool(tool.name, normalized_args), TOOL_CALL_TIMEOUT_S)
+                 
+                 # Format the result
+                 output = ""
+@@ -107,9 +115,12 @@ class MCPClientManager:
+                     return f"Error executing tool {tool.name}: {output}"
+                 
+                 return output
++            except asyncio.TimeoutError:
++                logger.error(f"Tool {tool.name} timed out after {TOOL_CALL_TIMEOUT_S}s")
++                return f"Error calling tool {tool.name}: the platform did not respond in time."
+             except Exception as e:
+-                logger.error(f"Error calling tool {tool.name}: {e}")
+-                return f"Error calling tool {tool.name}: {e}"
++                logger.error(f"Error calling tool {tool.name}: {e!r}")
++                return f"Error calling tool {tool.name}: {e!r}"
+ 
+         args_schema = self._create_args_schema(tool.name, tool.inputSchema)
+ 
+@@ -121,6 +132,13 @@ class MCPClientManager:
+             args_schema=args_schema
+         )
+ 
++    async def _call_tool(self, name: str, arguments: dict):
++        """One MCP session for one call: connect, initialize, call, close."""
++        async with sse_client(self.server_url, timeout=10, sse_read_timeout=TOOL_CALL_TIMEOUT_S) as (read, write):
++            async with ClientSession(read, write) as session:
++                await session.initialize()
++                return await session.call_tool(name, arguments=arguments)
++
+     def _create_args_schema(self, tool_name: str, input_schema: dict) -> type[BaseModel]:
+         """Create a Pydantic model from the MCP tool's input schema."""
+         from pydantic import create_model
+diff --git a/backend-ai-agent-service/requirements.in b/backend-ai-agent-service/requirements.in
+new file mode 100644
+index 0000000..332c4ce
+--- /dev/null
++++ b/backend-ai-agent-service/requirements.in
+@@ -0,0 +1,45 @@
++# Direct dependencies of the AI agent service. requirements.txt is generated from this file:
++#   uv pip compile requirements.in --python-version 3.11 --exclude-newer 2026-11-18 -o requirements.txt
++# --exclude-newer keeps every package at least two weeks old at the time of locking.
++
++# Web service
++fastapi==0.119.0
++uvicorn[standard]==0.37.0
++python-multipart==0.0.20
++aiofiles==24.1.0
++python-dotenv==1.1.1
++loguru==0.7.3
++pydantic>=2.12.5,<3   # required by google-genai 3.x
++pydantic-settings>=2.11,<3
++
++# LLM and agent stack (upgraded: Gemini now requires thought signatures on function calls,
++# which langchain-google-genai 3.0.x does not return; 4.5.x does)
++langchain==1.5.2
++langchain-core==1.8.3
++langchain-community==0.4.2
++langchain-text-splitters==1.1.3
++langchain-google-genai==4.5.1
++langchain-openai==1.8.2
++langchain-ollama==1.1.0
++langchain-qdrant==1.1.0
++langchain-postgres==0.0.19
++langgraph==1.2.22
++langgraph-checkpoint-postgres==3.2.1
++langsmith==0.15.0
++mcp==1.0.0
++
++# Data and retrieval
++qdrant-client==1.15.1
++sentence-transformers==3.0.1
++torch==2.9.0
++transformers==4.57.1
++numpy==1.26.4
++pandas==2.3.3
++pypdf==4.2.0
++psycopg[binary]==3.2.11
++psycopg-pool==3.2.6
++
++# Tools and messaging
++yfinance==0.2.65
++ddgs==9.6.1
++aiokafka==0.15.0
+diff --git a/backend-ai-agent-service/requirements.txt b/backend-ai-agent-service/requirements.txt
+index 80f9742..fbe838f 100644
+--- a/backend-ai-agent-service/requirements.txt
++++ b/backend-ai-agent-service/requirements.txt
+@@ -1,150 +1,488 @@
++# This file was autogenerated by uv via the following command:
++#    uv pip compile requirements.in --python-version 3.11 --exclude-newer 2026-11-18 -o requirements.txt
+ aiofiles==24.1.0
+-aiokafka>=0.10.0
++    # via -r requirements.in
+ aiohappyeyeballs==2.6.1
++    # via aiohttp
+ aiohttp==3.13.1
++    # via langchain-community
++aiokafka==0.15.0
++    # via -r requirements.in
+ aiosignal==1.4.0
++    # via aiohttp
+ annotated-types==0.7.0
++    # via pydantic
+ anyio==4.11.0
++    # via
++    #   google-genai
++    #   httpx
++    #   httpx2
++    #   langsmith
++    #   mcp
++    #   openai
++    #   sse-starlette
++    #   starlette
++    #   watchfiles
+ asyncpg==0.30.0
++    # via langchain-postgres
+ attrs==25.4.0
++    # via aiohttp
+ beautifulsoup4==4.14.2
+-Brotli==1.1.0
+-certifi==2025.10.5
++    # via yfinance
++brotli==1.1.0
++    # via httpx
++certifi==2026.10.23
++    # via
++    #   curl-cffi
++    #   httpcore
++    #   httpx
++    #   langchain-core
++    #   langchain-openai
++    #   requests
+ cffi==2.0.0
++    # via
++    #   cryptography
++    #   curl-cffi
+ charset-normalizer==3.4.3
++    # via requests
+ click==8.3.0
+-curl_cffi==0.13.0
+-dataclasses-json==0.6.7
++    # via
++    #   ddgs
++    #   uvicorn
++cryptography==50.0.2
++    # via google-auth
++curl-cffi==0.13.0
++    # via yfinance
+ ddgs==9.6.1
++    # via -r requirements.in
+ distro==1.9.0
++    # via
++    #   google-genai
++    #   langsmith
+ fastapi==0.119.0
+-fastapi-cli==0.0.13
+-ffmpy==0.6.3
++    # via -r requirements.in
+ filelock==3.20.0
++    # via
++    #   huggingface-hub
++    #   torch
++    #   transformers
++filetype==1.2.0
++    # via langchain-google-genai
+ frozendict==2.4.6
++    # via yfinance
+ frozenlist==1.8.0
++    # via
++    #   aiohttp
++    #   aiosignal
+ fsspec==2025.9.0
+-gradio==5.49.1
+-gradio_client==1.13.3
++    # via
++    #   huggingface-hub
++    #   torch
++google-auth==2.62.2
++    # via google-genai
++google-genai==3.6.1
++    # via langchain-google-genai
+ greenlet==3.2.4
+-groovy==0.1.2
++    # via sqlalchemy
+ grpcio==1.76.0
++    # via qdrant-client
+ h11==0.16.0
++    # via
++    #   httpcore
++    #   httpcore2
++    #   uvicorn
+ h2==4.3.0
++    # via httpx
+ hf-xet==1.1.10
++    # via huggingface-hub
+ hpack==4.1.0
+-html5lib==1.1
++    # via h2
+ httpcore==1.0.9
++    # via httpx
++httpcore2==2.16.2
++    # via httpx2
+ httptools==0.7.1
++    # via uvicorn
+ httpx==0.28.1
++    # via
++    #   ddgs
++    #   langchain-core
++    #   langgraph-sdk
++    #   mcp
++    #   ollama
++    #   qdrant-client
+ httpx-sse==0.4.3
++    # via
++    #   langchain-community
++    #   mcp
++httpx2==2.16.2
++    # via
++    #   google-genai
++    #   langsmith
++    #   openai
+ huggingface-hub==0.35.3
++    # via
++    #   sentence-transformers
++    #   tokenizers
++    #   transformers
+ hyperframe==6.1.0
+-idna==3.11
+-Jinja2==3.1.6
+-jiter==0.11.1
++    # via h2
++idna==3.20
++    # via
++    #   anyio
++    #   httpx
++    #   httpx2
++    #   requests
++    #   yarl
++jinja2==3.1.6
++    # via torch
++jiter==0.19.0
++    # via openai
+ joblib==1.5.2
++    # via scikit-learn
+ jsonpatch==1.33
++    # via langchain-core
+ jsonpointer==3.0.0
+-langchain==1.0.4
+-langchain-classic==1.0.0
+-langchain-community==0.4.1
+-langchain-core==1.0.3
+-langchain-ollama==1.0.0
+-langchain-openai==1.0.2
+-langchain-postgres==0.0.16
+-langchain-qdrant==1.0.0
+-langchain-text-splitters==1.0.0
+-langgraph==1.0.2
+-langgraph-checkpoint==2.1.2
+-langgraph-checkpoint-postgres==3.0.1
+-langgraph-prebuilt==1.0.2
+-langgraph-sdk==0.2.9
+-langsmith==0.4.37
++    # via jsonpatch
++langchain==1.5.2
++    # via -r requirements.in
++langchain-classic==1.0.8
++    # via langchain-community
++langchain-community==0.4.2
++    # via -r requirements.in
++langchain-core==1.8.3
++    # via
++    #   -r requirements.in
++    #   langchain
++    #   langchain-classic
++    #   langchain-community
++    #   langchain-google-genai
++    #   langchain-ollama
++    #   langchain-openai
++    #   langchain-postgres
++    #   langchain-qdrant
++    #   langchain-text-splitters
++    #   langgraph
++    #   langgraph-checkpoint
++    #   langgraph-prebuilt
++    #   langgraph-sdk
++langchain-google-genai==4.5.1
++    # via -r requirements.in
++langchain-ollama==1.1.0
++    # via -r requirements.in
++langchain-openai==1.8.2
++    # via -r requirements.in
++langchain-postgres==0.0.19
++    # via -r requirements.in
++langchain-protocol==0.0.21
++    # via
++    #   langchain-core
++    #   langgraph-sdk
++langchain-qdrant==1.1.0
++    # via -r requirements.in
++langchain-text-splitters==1.1.3
++    # via
++    #   -r requirements.in
++    #   langchain-classic
++langgraph==1.2.22
++    # via
++    #   -r requirements.in
++    #   langchain
++langgraph-checkpoint==4.3.2
++    # via
++    #   langgraph
++    #   langgraph-checkpoint-postgres
++    #   langgraph-prebuilt
++langgraph-checkpoint-postgres==3.2.1
++    # via -r requirements.in
++langgraph-prebuilt==1.1.2
++    # via langgraph
++langgraph-sdk==0.4.14
++    # via langgraph
++langsmith==0.15.0
++    # via
++    #   -r requirements.in
++    #   langchain-classic
++    #   langchain-community
++    #   langchain-core
+ loguru==0.7.3
++    # via -r requirements.in
+ lxml==6.0.2
+-markdown-it-py==4.0.0
+-MarkupSafe==3.0.3
+-marshmallow==3.26.1
++    # via ddgs
++markupsafe==3.0.3
++    # via jinja2
+ mcp==1.0.0
+-mdurl==0.1.2
++    # via -r requirements.in
+ mpmath==1.3.0
++    # via sympy
+ multidict==6.7.0
++    # via
++    #   aiohttp
++    #   yarl
+ multitasking==0.0.12
+-mypy_extensions==1.1.0
++    # via yfinance
+ networkx==3.5
++    # via torch
+ numpy==1.26.4
+-ollama==0.6.0
+-openai==1.109.1
+-orjson==3.11.3
+-ormsgpack==1.11.0
++    # via
++    #   -r requirements.in
++    #   langchain-community
++    #   langchain-postgres
++    #   pandas
++    #   pgvector
++    #   qdrant-client
++    #   scikit-learn
++    #   scipy
++    #   sentence-transformers
++    #   transformers
++    #   yfinance
++ollama==0.6.3
++    # via langchain-ollama
++openai==3.55.1
++    # via langchain-openai
++orjson==3.13.0
++    # via
++    #   langgraph-checkpoint-postgres
++    #   langgraph-sdk
++    #   langsmith
++ormsgpack==1.13.1
++    # via langgraph-checkpoint
+ packaging==24.2
++    # via
++    #   huggingface-hub
++    #   langchain-core
++    #   langsmith
++    #   transformers
+ pandas==2.3.3
++    # via
++    #   -r requirements.in
++    #   yfinance
+ peewee==3.18.2
++    # via yfinance
+ pgvector==0.3.6
++    # via langchain-postgres
+ pillow==11.3.0
++    # via sentence-transformers
+ platformdirs==4.5.0
++    # via yfinance
+ portalocker==3.2.0
++    # via qdrant-client
+ primp==0.15.0
++    # via ddgs
+ propcache==0.4.1
++    # via
++    #   aiohttp
++    #   yarl
+ protobuf==6.33.0
++    # via
++    #   qdrant-client
++    #   yfinance
+ psycopg==3.2.11
++    # via
++    #   -r requirements.in
++    #   langchain-postgres
++    #   langgraph-checkpoint-postgres
+ psycopg-binary==3.2.11
++    # via psycopg
+ psycopg-pool==3.2.6
++    # via
++    #   -r requirements.in
++    #   langchain-postgres
++    #   langgraph-checkpoint-postgres
++pyasn1==0.6.5
++    # via pyasn1-modules
++pyasn1-modules==0.4.2
++    # via google-auth
+ pycparser==2.23
+-pydantic==2.11.10
++    # via cffi
++pydantic==2.13.5
++    # via
++    #   -r requirements.in
++    #   fastapi
++    #   google-genai
++    #   langchain
++    #   langchain-classic
++    #   langchain-core
++    #   langchain-google-genai
++    #   langchain-qdrant
++    #   langgraph
++    #   langsmith
++    #   mcp
++    #   ollama
++    #   openai
++    #   pydantic-settings
++    #   qdrant-client
++pydantic-core==2.46.5
++    # via pydantic
+ pydantic-settings==2.11.0
+-pydantic_core==2.33.2
+-pydub==0.25.1
+-Pygments==2.19.2
++    # via
++    #   -r requirements.in
++    #   langchain-community
+ pypdf==4.2.0
++    # via -r requirements.in
+ python-dateutil==2.9.0.post0
++    # via pandas
+ python-dotenv==1.1.1
++    # via
++    #   -r requirements.in
++    #   pydantic-settings
++    #   uvicorn
+ python-multipart==0.0.20
++    # via -r requirements.in
+ pytz==2025.2
+-PyYAML==6.0.3
++    # via
++    #   pandas
++    #   yfinance
++pyyaml==6.0.3
++    # via
++    #   huggingface-hub
++    #   langchain-classic
++    #   langchain-community
++    #   langchain-core
++    #   transformers
++    #   uvicorn
+ qdrant-client==1.15.1
++    # via
++    #   -r requirements.in
++    #   langchain-qdrant
+ regex==2025.10.23
++    # via
++    #   tiktoken
++    #   transformers
+ requests==2.32.5
++    # via
++    #   google-auth
++    #   google-genai
++    #   huggingface-hub
++    #   langchain-classic
++    #   langchain-community
++    #   langsmith
++    #   requests-toolbelt
++    #   tiktoken
++    #   transformers
++    #   yfinance
+ requests-toolbelt==1.0.0
+-rich==14.2.0
+-rich-toolkit==0.15.1
+-ruff==0.14.0
+-safehttpx==0.1.6
++    # via langsmith
+ safetensors==0.6.2
++    # via transformers
+ scikit-learn==1.7.2
++    # via sentence-transformers
+ scipy==1.16.2
+-semantic-version==2.10.0
++    # via
++    #   scikit-learn
++    #   sentence-transformers
+ sentence-transformers==3.0.1
+-shellingham==1.5.4
++    # via -r requirements.in
+ six==1.17.0
++    # via python-dateutil
+ sniffio==1.3.1
++    # via
++    #   anyio
++    #   google-genai
++    #   langsmith
++    #   openai
+ socksio==1.0.0
++    # via httpx
+ soupsieve==2.8
+-SQLAlchemy==2.0.44
++    # via beautifulsoup4
++sqlalchemy==2.0.44
++    # via
++    #   langchain-classic
++    #   langchain-community
++    #   langchain-postgres
++sse-starlette==3.0.3
++    # via mcp
+ starlette==0.48.0
++    # via
++    #   fastapi
++    #   mcp
+ sympy==1.14.0
+-tenacity==8.1.0
++    # via torch
++tenacity==9.1.4
++    # via
++    #   google-genai
++    #   langchain-community
++    #   langchain-core
+ threadpoolctl==3.6.0
++    # via scikit-learn
+ tiktoken==0.12.0
++    # via langchain-openai
+ tokenizers==0.22.1
+-tomlkit==0.13.3
++    # via transformers
+ torch==2.9.0
++    # via
++    #   -r requirements.in
++    #   sentence-transformers
+ tqdm==4.67.1
++    # via
++    #   huggingface-hub
++    #   sentence-transformers
++    #   transformers
+ transformers==4.57.1
+-typer==0.19.2
+-typing-inspect==0.9.0
++    # via
++    #   -r requirements.in
++    #   sentence-transformers
++truststore==0.10.5
++    # via
++    #   httpcore2
++    #   httpx2
++typing-extensions==4.15.0
++    # via
++    #   aiokafka
++    #   aiosignal
++    #   anyio
++    #   beautifulsoup4
++    #   fastapi
++    #   google-genai
++    #   grpcio
++    #   httpx2
++    #   huggingface-hub
++    #   langchain-core
++    #   langchain-protocol
++    #   langsmith
++    #   openai
++    #   psycopg
++    #   psycopg-pool
++    #   pydantic
++    #   pydantic-core
++    #   sqlalchemy
++    #   starlette
++    #   torch
++    #   typing-inspection
+ typing-inspection==0.4.2
+-typing_extensions==4.15.0
++    # via
++    #   pydantic
++    #   pydantic-settings
+ tzdata==2025.2
++    # via pandas
+ urllib3==2.5.0
++    # via
++    #   qdrant-client
++    #   requests
++uuid-utils==0.19.0
++    # via
++    #   langchain-core
++    #   langsmith
+ uvicorn==0.37.0
++    # via -r requirements.in
+ uvloop==0.21.0
++    # via uvicorn
+ watchfiles==1.1.0
+-webencodings==0.5.1
++    # via uvicorn
+ websockets==15.0.1
++    # via
++    #   google-genai
++    #   langgraph-sdk
++    #   langsmith
++    #   uvicorn
++    #   yfinance
+ xxhash==3.6.0
++    # via
++    #   langgraph
++    #   langsmith
+ yarl==1.22.0
++    # via aiohttp
+ yfinance==0.2.65
++    # via -r requirements.in
+ zstandard==0.23.0
+-langchain-google-genai
++    # via langsmith
+diff --git a/backend-ai-agent-service/tests/services/test_stream_reliability.py b/backend-ai-agent-service/tests/services/test_stream_reliability.py
+new file mode 100644
+index 0000000..2b45ca0
+--- /dev/null
++++ b/backend-ai-agent-service/tests/services/test_stream_reliability.py
+@@ -0,0 +1,76 @@
++"""The chat stream must always end, and never with an empty reply (both failed in the B0 deployment)."""
++import asyncio
++import json
++
++import pytest
++from langchain_core.messages import AIMessage
++
++from app.services import agent_service
++
++
++def deltas(chunks):
++    out = []
++    for c in chunks:
++        for line in c.splitlines():
++            if line.startswith("data: "):
++                d = json.loads(line[6:])
++                if isinstance(d, dict) and "delta" in d:
++                    out.append(d["delta"])
++    return out
++
++
++class FakeAgent:
++    def __init__(self, events, hang=False):
++        self.events, self.hang = events, hang
++
++    async def astream_events(self, *args, **kwargs):
++        for e in self.events:
++            yield e
++        if self.hang:
++            await asyncio.sleep(3600)
++
++
++async def collect(agent):
++    return [c async for c in agent_service.astream_agent_events(agent, "q", "s1", user_id="1")]
++
++
++@pytest.mark.asyncio
++async def test_unstreamed_fallback_answer_is_sent():
++    # The generator caught a model error and returned a message without streaming any tokens.
++    fallback = AIMessage(content="I apologize, but I encountered an error.")
++    agent = FakeAgent([{"event": "on_chain_end", "name": "generator", "metadata": {},
++                        "data": {"output": {"messages": [fallback]}}}])
++    chunks = await collect(agent)
++    assert deltas(chunks) == ["I apologize, but I encountered an error."]
++    assert chunks[-1].startswith("event: end")
++
++
++@pytest.mark.asyncio
++async def test_empty_run_gets_an_apology():
++    chunks = await collect(FakeAgent([]))
++    assert deltas(chunks) == [agent_service.FALLBACK_TEXT]
++
++
++@pytest.mark.asyncio
++async def test_hanging_agent_is_cut_off(monkeypatch):
++    monkeypatch.setattr(agent_service, "STREAM_TIMEOUT_S", 0.2)
++    real_wait_for = asyncio.wait_for
++    # Shorten the 10 s keep-alive wait so the test runs fast.
++    monkeypatch.setattr(agent_service.asyncio, "wait_for", lambda aw, timeout: real_wait_for(aw, 0.05))
++    chunks = await real_wait_for(collect(FakeAgent([], hang=True)), 5)
++    assert deltas(chunks) == [agent_service.FALLBACK_TEXT]
++    assert chunks[-1].startswith("event: end")
++
++
++def test_planner_direct_answer_is_reused_without_a_model_call():
++    """Gemini rejects a request that ends with a model turn, so the generator must not call it then."""
++    from app.agents.basic_agent import generate_answer_node
++    from langchain_core.messages import HumanMessage
++
++    class NoCallLLM:
++        def __or__(self, other):
++            raise AssertionError("the model must not be called")
++
++    state = {"messages": [HumanMessage("hi"), AIMessage(content="I can't give investment advice.")], "output_mode": "report"}
++    out = generate_answer_node(state, llm=NoCallLLM())
++    assert out["messages"][0].content == "I can't give investment advice."

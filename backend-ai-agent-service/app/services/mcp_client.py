@@ -5,13 +5,30 @@ from typing import Optional, List
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.sse import sse_client
 from mcp.types import Tool
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import Tool as LangChainTool
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
+from app.services.tool_results import annotate
 from loguru import logger
 
+# MCP tool arguments that identify the caller. They are removed from the schema the model sees and
+# filled from the run config (set from the verified access token), so the model can never choose them.
+SERVER_INJECTED_ARGS = {"userId": "user_id"}
+
+
+# A tool call that takes longer than this is abandoned, so a stuck MCP server cannot hang a chat.
+TOOL_CALL_TIMEOUT_S = 30
+
+
 class MCPClientManager:
+    """Discovers tools at startup; opens a short-lived MCP session for each tool call.
+
+    A single long-lived SSE session silently expires (the client drops the stream after
+    sse_read_timeout of inactivity and never reconnects), after which every tool call fails or
+    hangs. A session per call costs one extra round trip but cannot go stale.
+    """
     def __init__(self, server_url: str):
         self.server_url = server_url
         self.session: Optional[ClientSession] = None
@@ -25,7 +42,7 @@ class MCPClientManager:
             # The sse_client context manager yields (read_stream, write_stream)
             # We need to enter it and keep it open.
             self.read_stream, self.write_stream = await self.exit_stack.enter_async_context(
-                sse_client(self.server_url)
+                sse_client(self.server_url, headers={"X-Internal-Token": settings.internal_service_token})
             )
             
             self.session = await self.exit_stack.enter_async_context(
@@ -69,9 +86,14 @@ class MCPClientManager:
         """Convert an MCP Tool to a LangChain Tool."""
         from langchain_core.tools import StructuredTool
         
-        async def _tool_func(**kwargs):
-            if not self.session:
-                raise RuntimeError("MCP client is not connected.")
+        input_properties = tool.inputSchema.get("properties", {})
+        injected = {arg: key for arg, key in SERVER_INJECTED_ARGS.items() if arg in input_properties}
+
+        async def _tool_func(config: RunnableConfig, **kwargs):
+            configurable = (config or {}).get("configurable", {})
+            for arg, key in injected.items():
+                if not configurable.get(key):
+                    return f"Error calling tool {tool.name}: no authenticated user for this request."
             try:
                 # Normalize arguments to match tool schema
                 # The LLM might generate snake_case args (e.g. user_id) which match our aliases,
@@ -91,9 +113,12 @@ class MCPClientManager:
                         normalized_args[alias_map[k]] = v
                     else:
                         normalized_args[k] = v
+                # Identity always comes from the server side, overriding anything else.
+                for arg, key in injected.items():
+                    normalized_args[arg] = str(configurable[key])
                 
                 logger.debug(f"Calling tool {tool.name} with arguments: {normalized_args} (original: {kwargs})")
-                result = await self.session.call_tool(tool.name, arguments=normalized_args)
+                result = await asyncio.wait_for(self._call_tool(tool.name, normalized_args), TOOL_CALL_TIMEOUT_S)
                 
                 # Format the result
                 output = ""
@@ -105,13 +130,16 @@ class MCPClientManager:
                 
                 if result.isError:
                     return f"Error executing tool {tool.name}: {output}"
-                
-                return output
-            except Exception as e:
-                logger.error(f"Error calling tool {tool.name}: {e}")
-                return f"Error calling tool {tool.name}: {e}"
 
-        args_schema = self._create_args_schema(tool.name, tool.inputSchema)
+                return annotate(tool.name, output)
+            except asyncio.TimeoutError:
+                logger.error(f"Tool {tool.name} timed out after {TOOL_CALL_TIMEOUT_S}s")
+                return f"Error calling tool {tool.name}: the platform did not respond in time."
+            except Exception as e:
+                logger.error(f"Error calling tool {tool.name}: {e!r}")
+                return f"Error calling tool {tool.name}: {e!r}"
+
+        args_schema = self._create_args_schema(tool.name, tool.inputSchema, exclude=set(injected))
 
         return StructuredTool.from_function(
             func=None,
@@ -121,8 +149,17 @@ class MCPClientManager:
             args_schema=args_schema
         )
 
-    def _create_args_schema(self, tool_name: str, input_schema: dict) -> type[BaseModel]:
-        """Create a Pydantic model from the MCP tool's input schema."""
+    async def _call_tool(self, name: str, arguments: dict):
+        """One MCP session for one call: connect, initialize, call, close. Sends the internal service token."""
+        headers = {"X-Internal-Token": settings.internal_service_token}
+        async with sse_client(self.server_url, headers=headers, timeout=10,
+                              sse_read_timeout=TOOL_CALL_TIMEOUT_S) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                return await session.call_tool(name, arguments=arguments)
+
+    def _create_args_schema(self, tool_name: str, input_schema: dict, exclude: set[str] = frozenset()) -> type[BaseModel]:
+        """Create a Pydantic model from the MCP tool's input schema, leaving out server-injected arguments."""
         from pydantic import create_model
         
         properties = input_schema.get("properties", {})
@@ -130,6 +167,8 @@ class MCPClientManager:
         
         fields = {}
         for field_name, field_schema in properties.items():
+            if field_name in exclude:
+                continue
             field_type = self._get_python_type(field_schema.get("type", "string"))
             description = field_schema.get("description", "")
             

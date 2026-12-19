@@ -19,40 +19,16 @@ const router = createBrowserRouter([
         path: '/',
         element: <MainLayout />,
         children: [
-            {
-                path: '',
-                element: <Markets />,
-            },
-            {
-                path: 'orders',
-                element: <RequireAuth><Orders /></RequireAuth>,
-            },
-            {
-                path: 'portfolio',
-                element: <RequireAuth><Portfolio /></RequireAuth>,
-            },
-            {
-                path: 'profile',
-                element: <RequireAuth><Profile /></RequireAuth>,
-            },
-            {
-                path: 'chat',
-                element: <RequireAuth><Chat /></RequireAuth>,
-            }
+            { path: '', element: <Markets /> },
+            { path: 'fund/:id', element: <FundDetail /> },
+            { path: 'orders', element: <RequireAuth><Orders /></RequireAuth> },
+            { path: 'portfolio', element: <RequireAuth><Portfolio /></RequireAuth> },
+            { path: 'profile', element: <RequireAuth><Profile /></RequireAuth> },
+            { path: 'chat', element: <RequireAuth><Chat /></RequireAuth> },
         ]
     },
-    {
-        path: '/fund/:id',
-        element: <FundDetail />,
-    },
-    {
-        path: '/login',
-        element: <Login />,
-    },
-    {
-        path: '/register',
-        element: <Register />,
-    }
+    { path: '/login', element: <Login /> },
+    { path: '/register', element: <Register /> },
 ])
 
 export default router

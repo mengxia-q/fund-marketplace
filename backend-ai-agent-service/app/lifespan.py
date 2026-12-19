@@ -14,7 +14,7 @@ from psycopg_pool import AsyncConnectionPool
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from app.core.config import get_settings
-from app.core.llm_loader import get_llm
+from app.core.llm_loader import get_llm, get_fallback_llm
 from app.agents.basic_agent import assemble_langgraph_agent
 from app.core.vector_store import get_qdrant_client
 from app.core.embedding_loader import get_embedding_model
@@ -117,11 +117,14 @@ async def lifespan(app: FastAPI):
         await mcp_client.connect()
         mcp_tools = await mcp_client.list_tools()
         logger.info(f"Loaded {len(mcp_tools)} MCP tools.")
+        # Tool calls open their own sessions; do not keep a long-lived one that can expire.
+        await mcp_client.close()
 
         # 4) Load LLM and assemble multi-node/Agent graph, explicitly pass checkpointer for recoverability/replay
         logger.info("Loading LLM and assembling agent...")
         llm = get_llm(settings) # Pass settings to get_llm
-        agent = assemble_langgraph_agent(llm, checkpointer=checkpointer, mcp_tools=mcp_tools)
+        agent = assemble_langgraph_agent(llm, checkpointer=checkpointer, mcp_tools=mcp_tools,
+                                         fallback_llm=get_fallback_llm(settings))
         logger.success("LLM loaded and agent assembled.")
 
         # 5) Attach shared instances to app.state for routes/dependency injection
@@ -136,6 +139,13 @@ async def lifespan(app: FastAPI):
         globals()["db_pool"] = db_pool
 
         logger.info("Lifespan init completed: LLM, PostgresSaver, Agent are ready.")
+
+        # Load the re-ranker in the background: loading it on the first document question took
+        # about 70 s. The service answers other questions meanwhile.
+        if settings.preload_reranker:
+            import asyncio
+            from app.tools.tools import get_reranker_model
+            asyncio.get_running_loop().run_in_executor(None, get_reranker_model)
 
         yield # Application runs here
     finally:

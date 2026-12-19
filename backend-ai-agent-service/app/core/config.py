@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.7
 
     # Ollama model configuration
-    ollama_base_url: str = "http://192.168.12.166:11434"
+    ollama_base_url: str = "http://localhost:11434"
     ollama_model_name: str = "mistral:7b"
 
     # OpenAI model configuration
@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # Gemini model configuration
     google_api_key: str = "your-google-api-key-here"
     gemini_model_name: str = "gemini-1.5-flash"
+    # Used when the main model fails twice in a row (for example 503, model overloaded). Empty = none.
+    gemini_fallback_model_name: str = "gemini-3.1-flash-lite"
 
     # --- RAG & Vector Store Settings ---
     # Embedding model settings
@@ -35,26 +37,39 @@ class Settings(BaseSettings):
     openai_embedding_model_name: str = "text-embedding-3-small"
 
     # Qdrant vector store settings
-    qdrant_url: str = "http://192.168.12.166:6333"
+    qdrant_url: str = "http://localhost:6333"
     qdrant_collection_name: str = "financial_reports"
     qdrant_user_memories_collection_name: str = "user_memories"
 
     # Postgres DB for persistent chat memory
-    postgres_db_url: str = "postgresql://postgres:123456789@192.168.12.166:5432/financial_agent_db"
+    postgres_db_url: str = "postgresql://postgres:postgres@localhost:5432/financial_agent_db"
 
     # RAG upload directory
     upload_dir: str = "ragDoc"
+    # Four-eyes review: the person who uploaded a document may not approve it.
+    rag_require_second_reviewer: bool = True
+    # Answer checks (advice wording, portfolio totals, citation numbers): "block" replaces a failing
+    # answer with a fixed reply; "log" only records it (for tuning the checks, never in production).
+    answer_check_mode: Literal["block", "log"] = "block"
 
     # --- LangSmith Tracing Settings ---
     langchain_tracing_v2: bool = False
     langchain_api_key: str | None = None
     langchain_project: str = "Financial AI Agent"
 
+    # --- Security ---
+    # Same secret the Java services use to sign access tokens. Empty means every request is rejected.
+    jwt_secret: str = ""
+    preload_reranker: bool = True  # load the re-ranker at startup instead of on first use
+    jwt_algorithm: str = "HS256"
+    # Shared secret for service-to-service calls (sent to the MCP server). Empty means MCP calls are rejected.
+    internal_service_token: str = ""
+
     # MCP Settings
     mcp_server_url: str = "http://localhost:8089"
 
     # Kafka Settings
-    kafka_broker_url: str = "192.168.12.166:9092"
+    kafka_broker_url: str = "localhost:9092"
 
     # pydantic-settings config
     model_config = SettingsConfigDict(

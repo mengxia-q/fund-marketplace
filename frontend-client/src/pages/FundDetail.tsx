@@ -1,244 +1,158 @@
-import React, { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { NavBar, Button, Tag, DotLoading, Toast } from 'antd-mobile'
+import React, { useEffect, useMemo, useState } from 'react'
+import { useParams, useNavigate, Link } from 'react-router-dom'
+import { Breadcrumb, Segmented, Skeleton, Tag, Result, Button } from 'antd'
+import { MessageOutlined } from '@ant-design/icons'
 import TrendChart from '@/components/TrendChart'
-import TradeDrawer from '@/components/TradeDrawer'
-import { getProductDetail, getProductHistory } from '@/api/product'
+import TradePanel from '@/components/TradePanel'
+import { RiskMeter, DailyChange } from '@/components/FundBits'
+import { getProductDetail, getProductHistory, getProductByCode } from '@/api/product'
+import { getUserHoldings } from '@/api/asset'
 import { useAuthStore } from '@/store/auth'
-import type { Fund } from '@/types/domain'
+import type { Fund, Asset } from '@/types/domain'
+import { nav, money, signedMoney, signedPct, shares, trendClass, riskText, unwrap, dateTime, dateOnly } from '@/utils/format'
 import './FundDetail.css'
+
+const PERIODS = ['1M', '3M', '6M', '1Y', 'All']
 
 const FundDetail: React.FC = () => {
     const { id } = useParams()
     const navigate = useNavigate()
+    const loggedIn = useAuthStore(s => !!s.token)
     const [fund, setFund] = useState<Fund | null>(null)
-    const [historyData, setHistoryData] = useState<{ date: string, value: number }[]>([])
-    const [period, setPeriod] = useState('1M')
+    const [history, setHistory] = useState<{ date: string; value: number }[]>([])
+    const [period, setPeriod] = useState('1Y')
     const [loading, setLoading] = useState(true)
-
-    // Trade Drawer State
-    const [drawerVisible, setDrawerVisible] = useState(false)
-    const [tradeType, setTradeType] = useState<'BUY' | 'SELL'>('BUY')
-
-    // User Asset State
-    const [userAsset, setUserAsset] = useState<any>(null)
-    const user = useAuthStore(state => state.user)
+    const [position, setPosition] = useState<Asset | null>(null)
 
     useEffect(() => {
-        if (id) {
-            fetchFundDetail(id)
-        }
+        if (!id) return
+        setLoading(true)
+        const load = /^\d{6}$/.test(id) ? getProductByCode(id) : getProductDetail(id)
+        load.then(res => { const d = unwrap<Fund>(res); setFund(d && d.id ? d : null) })
+            .catch(() => setFund(null))
+            .finally(() => setLoading(false))
     }, [id])
 
     useEffect(() => {
-        if (fund) {
-            fetchHistory(fund.code)
-            if (user?.id) {
-                fetchUserAsset(fund.code)
+        if (!fund) return
+        getProductHistory(fund.code).then(res => {
+            const d = unwrap<any[]>(res)
+            if (Array.isArray(d)) {
+                setHistory(d.map(i => ({ date: i.valueDate, value: i.netValue }))
+                    .sort((a, b) => a.date.localeCompare(b.date)))
             }
+        }).catch(() => setHistory([]))
+        if (loggedIn) {
+            getUserHoldings().then(res => {
+                const list = unwrap<Asset[]>(res)
+                setPosition(Array.isArray(list) ? list.find(a => a.fundCode === fund.code) ?? null : null)
+            }).catch(() => setPosition(null))
         }
-    }, [fund, period, user])
+    }, [fund, loggedIn])
 
-    const fetchUserAsset = async (fundCode: string) => {
-        if (!user?.id) return
-        try {
-            const { getUserHoldings } = await import('@/api/asset')
-            const res: any = await getUserHoldings(user.id.toString())
+    const series = useMemo(() => {
+        if (period === 'All' || !history.length) return history
+        const months = { '1M': 1, '3M': 3, '6M': 6, '1Y': 12 }[period] ?? 3
+        // Measured back from the latest NAV date, so a stale feed still shows a full window.
+        const end = new Date(history[history.length - 1].date)
+        const start = new Date(end)
+        start.setMonth(start.getMonth() - months)
+        return history.filter(p => new Date(p.date) >= start)
+    }, [history, period])
 
-            let assets: any[] = []
-            if (Array.isArray(res)) {
-                assets = res
-            } else if (res.code === 200) {
-                assets = res.data
-            }
+    const periodReturn = series.length > 1 ? (series[series.length - 1].value / series[0].value - 1) * 100 : null
 
-            const asset = assets.find((a: any) => a.fundCode === fundCode)
-            setUserAsset(asset)
-        } catch (error) {
-            console.error('Failed to fetch user asset', error)
-        }
-    }
-
-    const fetchFundDetail = async (id: string) => {
-        try {
-            // Check if id is a fund code (6 digits)
-            const isCode = /^\d{6}$/.test(id)
-
-            let res: any
-            if (isCode) {
-                const { getProductByCode } = await import('@/api/product')
-                res = await getProductByCode(id)
-            } else {
-                res = await getProductDetail(id)
-            }
-
-            // Backend returns object directly
-            let data = res
-            if (res.code === 200) {
-                data = res.data
-            }
-
-            if (data && data.id) {
-                setFund({
-                    ...data,
-                    riskLevel: data.riskLevel || 'R3'
-                })
-            }
-        } catch (error) {
-            console.error(error)
-            Toast.show('Failed to load fund detail')
-        } finally {
-            setLoading(false)
-        }
-    }
-
-    const fetchHistory = async (code: string) => {
-        try {
-            const res: any = await getProductHistory(code)
-
-            // Backend returns array directly
-            let data = res
-            if (res.code === 200) {
-                data = res.data
-            }
-
-            if (Array.isArray(data)) {
-                const mappedData = data.map((item: any) => ({
-                    date: item.valueDate,
-                    value: item.netValue
-                }))
-                setHistoryData(mappedData)
-            }
-        } catch (error) {
-            console.error(error)
-        }
-    }
-
-    const openTradeDrawer = (type: 'BUY' | 'SELL') => {
-        setTradeType(type)
-        setDrawerVisible(true)
-    }
-
-    if (loading) return (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-            <DotLoading color="primary" />
+    if (loading) return <div className="page"><Skeleton active paragraph={{ rows: 10 }} /></div>
+    if (!fund) return (
+        <div className="page">
+            <Result status="404" title="Fund not found" subTitle="This fund code does not exist or is no longer offered."
+                    extra={<Button type="primary" onClick={() => navigate('/')}>Back to Markets</Button>} />
         </div>
     )
 
-    if (!fund) return <div>Fund not found</div>
-
-    const isPositive = (fund.dailyGrowthRate ?? 0) >= 0
-    const color = isPositive ? '#10b981' : '#ef4444' // Use actual hex colors for canvas
-    const cssColor = isPositive ? 'var(--color-success)' : 'var(--color-danger)' // For CSS styling
-
-    const getFilteredData = () => {
-        if (!historyData.length) return []
-
-        const now = new Date()
-        let startDate = new Date()
-
-        switch (period) {
-            case '1M':
-                startDate.setMonth(now.getMonth() - 1)
-                break
-            case '3M':
-                startDate.setMonth(now.getMonth() - 3)
-                break
-            case '6M':
-                startDate.setMonth(now.getMonth() - 6)
-                break
-            case '1Y':
-                startDate.setFullYear(now.getFullYear() - 1)
-                break
-            case 'All':
-                return historyData
-            default:
-                startDate.setMonth(now.getMonth() - 1)
-        }
-
-        return historyData.filter(item => new Date(item.date) >= startDate)
-    }
-
-    const filteredHistoryData = getFilteredData()
+    const lineColor = (periodReturn ?? 0) >= 0 ? '#0f8a5f' : '#c2410c'
 
     return (
-        <div className="fund-detail-page">
-            <NavBar onBack={() => navigate(-1)} style={{ background: 'var(--color-surface)' }}>
-                {fund.code}
-            </NavBar>
+        <div className="page fund-detail">
+            <Breadcrumb items={[{ title: <Link to="/">Markets</Link> }, { title: fund.name }]} style={{ marginBottom: 16 }} />
 
-            <div className="fund-header">
-                <div className="fund-title">{fund.name}</div>
-                <div className="fund-tags-row">
-                    <Tag color="primary" fill="outline">{fund.type}</Tag>
-                    <Tag color="default" fill="outline" style={{ marginLeft: 8 }}>{fund.riskLevel}</Tag>
+            <div className="fd-head">
+                <div>
+                    <div className="fd-tags">
+                        <Tag bordered={false} className={`fund-type-tag ${fund.type}`}>{fund.type}</Tag>
+                        <span className="faint">{fund.code}</span>
+                        {fund.status && <Tag bordered={false} color={fund.status === 'TRADING' ? 'green' : 'default'}>{fund.status === 'TRADING' ? 'Open for trading' : fund.status}</Tag>}
+                    </div>
+                    <h1>{fund.name}</h1>
+                    <div className="faint">{fund.issuingCompany || 'Issuer not stated'}</div>
                 </div>
-                <div className="fund-price-row">
-                    <div className="fund-price">${(fund.netValue ?? 0).toFixed(4)}</div>
-                    <div className="fund-change" style={{ color: cssColor }}>
-                        {isPositive ? '+' : ''}{(fund.dailyGrowthRate ?? 0).toFixed(2)}%
+                <div className="fd-price">
+                    <div className="faint" style={{ fontSize: 12 }}>NAV · {dateOnly(fund.updateTime)}</div>
+                    <div className="fd-nav num">{nav(fund.netValue)}</div>
+                    <div><DailyChange rate={fund.dailyGrowthRate} strong /> <span className="faint">today</span></div>
+                </div>
+            </div>
+
+            <div className="fd-grid">
+                <div className="fd-main">
+                    <div className="panel">
+                        <div className="panel-head">
+                            <div>
+                                <h2>NAV history</h2>
+                                {periodReturn !== null && (
+                                    <div style={{ fontSize: 13, marginTop: 2 }}>
+                                        <span className={`num ${trendClass(periodReturn)}`} style={{ fontWeight: 600 }}>{signedPct(periodReturn)}</span>
+                                        <span className="faint"> over {period === 'All' ? 'all available history' : period}</span>
+                                    </div>
+                                )}
+                            </div>
+                            <Segmented size="small" options={PERIODS} value={period} onChange={v => setPeriod(String(v))} />
+                        </div>
+                        <div style={{ padding: '8px 12px 4px' }}>
+                            {series.length > 1
+                                ? <TrendChart data={series} color={lineColor} height={320} />
+                                : <div className="empty-note" style={{ height: 320, display: 'grid', placeItems: 'center' }}>
+                                    Not enough NAV history in this period. Try a longer range.</div>}
+                        </div>
+                    </div>
+
+                    {position && (
+                        <div className="panel" style={{ marginTop: 20 }}>
+                            <div className="panel-head"><h2>Your position</h2><Link to="/portfolio">View portfolio</Link></div>
+                            <div className="fd-facts four">
+                                <div><dt>Shares held</dt><dd className="num">{shares(position.totalShares)}</dd></div>
+                                <div><dt>Market value</dt><dd className="num">{money(position.currentValue)}</dd></div>
+                                <div><dt>Average cost</dt><dd className="num">{position.averageCost ? nav(position.averageCost) : '—'}</dd></div>
+                                <div><dt>Profit / loss</dt><dd className={`num ${trendClass(position.totalProfitLoss)}`}>
+                                    {signedMoney(position.totalProfitLoss)} ({signedPct(position.profitLossPercentage)})</dd></div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="panel" style={{ marginTop: 20 }}>
+                        <div className="panel-head"><h2>Key facts</h2></div>
+                        <dl className="fd-facts">
+                            <div><dt>Fund code</dt><dd>{fund.code}</dd></div>
+                            <div><dt>Fund type</dt><dd>{fund.type}</dd></div>
+                            <div><dt>Risk level</dt><dd><RiskMeter level={fund.riskLevel} showText={false} /> {riskText(fund.riskLevel)}</dd></div>
+                            <div><dt>Issuer</dt><dd>{fund.issuingCompany || '—'}</dd></div>
+                            <div><dt>Latest NAV</dt><dd className="num">{nav(fund.netValue)}</dd></div>
+                            <div><dt>Valuation time</dt><dd>{dateTime(fund.updateTime)}</dd></div>
+                        </dl>
                     </div>
                 </div>
-            </div>
 
-            <div className="chart-section">
-                <div className="period-selector">
-                    {['1M', '3M', '1Y', 'All'].map(p => (
-                        <div
-                            key={p}
-                            className={`period-item ${period === p ? 'active' : ''}`}
-                            onClick={() => setPeriod(p)}
-                        >
-                            {p}
+                <aside className="fd-side">
+                    <TradePanel fund={fund} position={position} />
+                    <div className="panel fd-ask">
+                        <div className="panel-body">
+                            <div className="fd-ask-title"><MessageOutlined /> Questions about this fund?</div>
+                            <p>Our assistant can explain the fund's factsheet (fees, minimums, holdings) and your position in it, with sources. It does not give buy or sell recommendations.</p>
+                            <Button block onClick={() => navigate(`/chat?topic=fund&code=${fund.code}&name=${encodeURIComponent(fund.name)}`)}>Ask the assistant</Button>
                         </div>
-                    ))}
-                </div>
-                <TrendChart data={filteredHistoryData} color={color} height={250} />
+                    </div>
+                </aside>
             </div>
-
-            <div className="fund-info-section">
-                <h3>Fund Information</h3>
-                <div className="info-row">
-                    <span>Issuing Company</span>
-                    <span>Vanguard</span>
-                </div>
-                <div className="info-row">
-                    <span>Inception Date</span>
-                    <span>2010-05-20</span>
-                </div>
-                <div className="info-row">
-                    <span>Expense Ratio</span>
-                    <span>0.03%</span>
-                </div>
-            </div>
-
-            <div className="action-bar">
-                <Button
-                    block
-                    color="danger"
-                    size="large"
-                    style={{ marginRight: 12 }}
-                    onClick={() => openTradeDrawer('SELL')}
-                >
-                    Sell
-                </Button>
-                <Button
-                    block
-                    color="success"
-                    size="large"
-                    onClick={() => openTradeDrawer('BUY')}
-                >
-                    Buy
-                </Button>
-            </div>
-
-            <TradeDrawer
-                visible={drawerVisible}
-                onClose={() => setDrawerVisible(false)}
-                type={tradeType}
-                fund={fund}
-                userAsset={userAsset}
-            />
         </div>
     )
 }

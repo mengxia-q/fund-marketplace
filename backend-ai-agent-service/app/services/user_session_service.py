@@ -24,7 +24,16 @@ class UserSession:
             "updated_at": self.updated_at.isoformat(),
         }
 
+class SessionOwnershipError(Exception):
+    """The session id already belongs to another user."""
+
+
 async def create_user_session(db_pool: AsyncConnectionPool, user_id: str, session_id: str, title: Optional[str] = None) -> UserSession:
+    """Create the session, or touch it if the same user already owns it.
+
+    A session owned by another user is never reassigned: the conditional upsert returns no row
+    and SessionOwnershipError is raised. An existing title is kept.
+    """
     async with db_pool.connection() as aconn:
         async with aconn.cursor() as acur:
             await acur.execute(
@@ -32,9 +41,9 @@ async def create_user_session(db_pool: AsyncConnectionPool, user_id: str, sessio
                 INSERT INTO user_conversations (user_id, session_id, title)
                 VALUES (%s, %s, %s)
                 ON CONFLICT (session_id) DO UPDATE SET
-                    user_id = EXCLUDED.user_id,
-                    title = EXCLUDED.title,
+                    title = COALESCE(user_conversations.title, EXCLUDED.title),
                     updated_at = CURRENT_TIMESTAMP
+                WHERE user_conversations.user_id = EXCLUDED.user_id
                 RETURNING id, user_id, session_id, title, created_at, updated_at;
                 """,
                 (user_id, session_id, title)
@@ -42,7 +51,7 @@ async def create_user_session(db_pool: AsyncConnectionPool, user_id: str, sessio
             row = await acur.fetchone()
             if row:
                 return UserSession(*row)
-            raise Exception("Failed to create or update user session.")
+            raise SessionOwnershipError(session_id)
 
 async def get_user_sessions(db_pool: AsyncConnectionPool, user_id: str, limit: int = 20, offset: int = 0) -> List[UserSession]:
     async with db_pool.connection() as aconn:
@@ -76,17 +85,19 @@ async def get_session_by_id(db_pool: AsyncConnectionPool, session_id: str) -> Op
                 return UserSession(*row)
             return None
 
-async def update_session_title(db_pool: AsyncConnectionPool, session_id: str, title: str) -> Optional[UserSession]:
+async def update_session_title(db_pool: AsyncConnectionPool, session_id: str, title: str,
+                               user_id: Optional[str] = None) -> Optional[UserSession]:
+    """Set the title. With user_id, only a session owned by that user is updated."""
     async with db_pool.connection() as aconn:
         async with aconn.cursor() as acur:
             await acur.execute(
                 """
                 UPDATE user_conversations
                 SET title = %s, updated_at = CURRENT_TIMESTAMP
-                WHERE session_id = %s
+                WHERE session_id = %s AND (%s::text IS NULL OR user_id = %s)
                 RETURNING id, user_id, session_id, title, created_at, updated_at;
                 """,
-                (title, session_id)
+                (title, session_id, user_id, user_id)
             )
             row = await acur.fetchone()
             if row:

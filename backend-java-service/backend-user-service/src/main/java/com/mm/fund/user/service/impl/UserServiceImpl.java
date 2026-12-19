@@ -67,7 +67,7 @@ public class UserServiceImpl implements UserService {
 
         if (user != null && jwtUtil.validateRefreshToken(refreshToken, username)) {
             // Generate new access token with the same refresh token
-            String newAccessToken = jwtUtil.generateAccessToken(username, List.of("user"));
+            String newAccessToken = jwtUtil.generateAccessToken(username, user.getId(), List.of("user"));
 
             LoginResponse response = new LoginResponse();
             response.setId(user.getId());
