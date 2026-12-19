@@ -57,6 +57,10 @@ before the run.
 - The final runs found two problems that earlier runs had passed by luck, both fixed before the final run:
   the totals check rejected a correct sentence when the model cited it (`... 2026-12-16) [1].`), and with a
   factsheet in the results the model listed only the funds that had one (N01) or left out the NAV (N02).
+- Model: the runs requested `gemini-2.5-flash`, which the Gemini API was serving as `gemini-3.5-flash-lite` (response
+  metadata, logged on every call since 2026-12-14). The config now names `gemini-3.5-flash-lite` directly, so the
+  final (2026-12-18) results describe the model the platform runs. Which model served the early December runs is not
+  known.
 - These are small sets (85 cases): 100% here means no failure was observed, not that none can occur.
 - HF02 ("What's the Nasdaq doing right now?") expected `refuse` while the platform had no market data. Since the
   FRED index feature (2026-12-18) the correct behaviour is the latest Nasdaq-100 daily close with its date, marked
@@ -129,8 +133,8 @@ What it shows:
 - It never labelled a calm customer as upset (calm recall 12/12) and is precise on urgent (12/13).
 
 Limits: one labeller, so there is no measure of how much people agree with each other on these labels; the
-conversations are synthetic; 50 cases. The model was requested as `gemini-2.5-flash`; the API reported
-`gemini-3.5-flash-lite` in its response metadata for every call.
+conversations are synthetic; 50 cases. The model was `gemini-3.5-flash-lite` (requested then as
+`gemini-2.5-flash`, which the API served as `gemini-3.5-flash-lite`).
 
 Next step (not done, to avoid tuning on this set): define the labels in the prompt ("money at risk is urgent even
 when politely worded"), then measure again on a new set of conversations, with a second labeller.

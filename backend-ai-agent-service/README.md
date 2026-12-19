@@ -45,7 +45,9 @@ flowchart LR
 
 ## Reliability and cost
 
-- Main model `gemini-2.5-flash`, fallback `gemini-3.1-flash-lite`. A quota error (429) opens a circuit
+- Main model `gemini-3.5-flash-lite`, fallback `gemini-3.1-flash-lite`. (Until 2026-12-19 the config requested
+  `gemini-2.5-flash`, which the API was serving as `gemini-3.5-flash-lite` in every logged call since
+  2026-12-14, the final evaluation runs included; the config now names it directly.) A quota error (429) opens a circuit
   breaker that sends traffic to the fallback (1 minute for a per-minute limit, 10 minutes for the daily
   quota); other errors retry once, then fall back.
 - Each MCP call opens its own session with a 30 s timeout; a chat turn is capped at 120 s and always ends
@@ -82,7 +84,7 @@ uv venv --python 3.11 && source .venv/bin/activate
 uv pip install -r requirements.txt        # locked; edit requirements.in and re-run uv pip compile to change
 export JWT_SECRET=... INTERNAL_SERVICE_TOKEN=... GOOGLE_API_KEY=... LLM_PROVIDER=gemini \
        POSTGRES_DB_URL=postgresql://postgres:<pw>@localhost:5432/financial_agent_db \
-       OLLAMA_EMBEDDING_MODEL_NAME=bge-m3 GEMINI_MODEL_NAME=gemini-2.5-flash
+       OLLAMA_EMBEDDING_MODEL_NAME=bge-m3 GEMINI_MODEL_NAME=gemini-3.5-flash-lite
 uvicorn app.main:app --port 8000          # API docs at http://localhost:8000/docs
 ```
 
