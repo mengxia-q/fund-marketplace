@@ -19,19 +19,23 @@ public class SecurityConfig {
     @Autowired
     private JwtAuthenticationTokenFilter jwtAuthenticationTokenFilter;
 
+    @Autowired
+    private InternalTokenFilter internalTokenFilter;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authz -> authz
-                        // Exempt internal service call endpoints (no JWT Token required)
-                        .requestMatchers("/api/tasks/schedule").permitAll()
-                        .requestMatchers("/api/tasks/**").permitAll() // Exempt all tasks APIs (adjust as needed)
+                        // Called by other services only: no user JWT, but InternalTokenFilter
+                        // requires the shared service token on every /api/tasks request.
+                        .requestMatchers("/api/tasks/**").permitAll()
                         .requestMatchers("/actuator/**").permitAll() // Exempt health check endpoints
                         // Other requests require authentication
                         .anyRequest().authenticated());
 
         // Add JWT filter before UsernamePasswordAuthenticationFilter
+        http.addFilterBefore(internalTokenFilter, UsernamePasswordAuthenticationFilter.class);
         http.addFilterBefore(jwtAuthenticationTokenFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

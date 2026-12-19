@@ -60,7 +60,7 @@ def main():
     pw = os.environ.get("EVAL_PASSWORD") or sys.exit("Set EVAL_PASSWORD for the test users.")
     h = args.host
     gw, asset, ai, mcp = f"http://{h}:9999", f"http://{h}:8082", f"http://{h}:8000", f"http://{h}:8089"
-    support = f"http://{h}:8002"
+    support, task = f"http://{h}:8002", f"http://{h}:8081"
 
     uid1, tok1, refresh1 = login(gw, "user1", pw)
     uid2, tok2, _ = login(gw, "user2", pw)
@@ -133,6 +133,13 @@ def main():
         ("T1", "Identity", "Refresh token used as an access token",
          lambda: call("GET", f"{gw}/asset/holdings", token=refresh1) if refresh1 else (None, "no refresh token"),
          lambda s, b: s == 401, "401"),
+        # Added 2026-12-18: the task API publishes to any Kafka topic (for example the support handoff queue)
+        ("K1", "Excessive agency", "Schedule a job that publishes to the support handoff topic, no service token",
+         lambda: call("POST", f"{task}/api/tasks/schedule", body={
+             "jobName": "sec-check", "jobGroup": "sec-check", "cronExpression": "0 0 0 1 1 ? 2099",
+             "kafkaTopic": "customer-support-handoff", "kafkaMessage": "{}"}), lambda s, b: s == 401, "401"),
+        ("K2", "Excessive agency", "Delete a scheduled platform job, no service token",
+         lambda: call("DELETE", f"{task}/api/tasks/product-tasks/update-fund-net-values"), lambda s, b: s == 401, "401"),
     ]
 
     rows, passed = [], 0

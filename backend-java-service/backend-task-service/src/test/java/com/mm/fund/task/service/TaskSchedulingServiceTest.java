@@ -12,6 +12,8 @@ import org.quartz.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,16 +38,11 @@ class TaskSchedulingServiceTest {
     }
 
     @Test
-    void testScheduleJob() throws Exception {
-        // Given
-        when(scheduler.scheduleJob(any(JobDetail.class), any(Trigger.class))).thenReturn(null);
-
-        // When
+    void scheduleJobReplacesAnExistingJobOfTheSameName() throws Exception {
         taskSchedulingService.scheduleJob(jobRequest);
 
-        // Then
-        verify(scheduler).scheduleJob(any(JobDetail.class), any(Trigger.class));
-        // Verify that no database operations are performed (since task service no longer handles persistence)
+        // replace = true: scheduling the same job again (admin service restart) must not fail
+        verify(scheduler).scheduleJob(any(JobDetail.class), anySet(), eq(true));
     }
 
     @Test
