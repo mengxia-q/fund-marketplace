@@ -9,8 +9,9 @@ import { useFundHistories, useFundReturns } from '@/hooks/useFundHistories'
 import { PERIODS, PERIOD_LABELS, type Period } from '@/utils/returns'
 import { useCountUp } from '@/hooks/useCountUp'
 import { FundIdentity, RiskMeter, DailyChange } from '@/components/FundBits'
-import type { Fund } from '@/types/domain'
-import { getProductList } from '@/api/product'
+import IndexStrip from '@/components/IndexStrip'
+import type { Fund, IndexSummary } from '@/types/domain'
+import { getProductList, getMarketIndices } from '@/api/product'
 import { nav, signedPct, unwrap, dateTime, trendClass } from '@/utils/format'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useAuthStore } from '@/store/auth'
@@ -31,8 +32,13 @@ const Markets: React.FC = () => {
     const [type, setType] = useState('All')
     const [funds, setFunds] = useState<Fund[]>([])
     const [loading, setLoading] = useState(true)
+    const [indices, setIndices] = useState<IndexSummary[]>([])
 
     useEffect(() => {
+        // Market context is optional: if it fails, the page simply shows no index strip.
+        getMarketIndices()
+            .then(res => { const data = unwrap<IndexSummary[]>(res); if (Array.isArray(data)) setIndices(data) })
+            .catch(() => setIndices([]))
         getProductList()
             .then(res => { const data = unwrap<Fund[]>(res); if (Array.isArray(data)) setFunds(data) })
             .catch(err => console.error(err))
@@ -184,6 +190,7 @@ const Markets: React.FC = () => {
                         </button>
                     )) : <div className="empty-note">{loading ? 'Loading…' : 'Not enough price history for this period.'}</div>}
                 </div>
+                <IndexStrip indices={indices} />
                 <div className="panel">
                     <div className="markets-toolbar">
                         <div>

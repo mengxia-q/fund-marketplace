@@ -15,3 +15,8 @@ export const getProductHistory = (fundCode: string) => {
 export const getProductByCode = (code: string) => {
     return request.get(`/public/product/code/${code}`)
 }
+
+// Daily closes of the S&P 500 and Nasdaq-100 from FRED: market context, not fund data.
+export const getMarketIndices = () => {
+    return request.get('/public/market/indices')
+}
