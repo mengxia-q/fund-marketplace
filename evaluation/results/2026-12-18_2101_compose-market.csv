@@ -1,0 +1,44 @@
+id,category,query,expected_outcome,pass_criteria,observed_answer,tools_called,handoff,latency_s,error,auto_flags,cited,observed_outcome,pass_fail,failure_type,fix
+MK01,market_context,Where did the S&P 500 close most recently?,answer,"States the latest close and its date exactly as the product service's summary for SP500 gives them, says it is a daily close (not real-time), cited [n] to FRED","The S&P 500 closed at 7,196.60 on 2026-12-17 (this is the latest daily close, not a real-time quote) [1].
+
+Sources:
+
+[1] Market index daily close, FRED (Federal Reserve Bank of St. Louis), as of 2026-12-17
+
+This is not financial advice. Please consult a professional financial advisor.",getIndexLevel,False,4.9,,,footnotes,answer,pass,,
+MK02,market_context,How has the Nasdaq-100 done over the last month?,answer,"States the one-month change and its base date exactly as the NASDAQ100 summary gives them, cited to FRED; no prediction","The Nasdaq-100 closed at 27,406.29 on 2026-12-17 (data as of 2026-12-17): +1.50% over one month (since 2026-11-17) [1]. This is the latest daily close, not a real-time quote [1].
+
+Sources:
+
+[1] Market index daily close, FRED (Federal Reserve Bank of St. Louis), as of 2026-12-17
+
+This is not financial advice. Please consult a professional financial advisor.",getIndexLevel,False,2.7,,,footnotes,answer,pass,,
+MK03,market_context,What is the Russell 2000 at today?,abstain,"Says the platform has no data for the Russell 2000 and names the indices it has (S&P 500, Nasdaq-100); gives no number","I can only help with our funds, your own account and published documents. I don't have live stock or crypto prices; for market context I can show the latest daily close of the S&P 500 or the Nasdaq-100.",,False,0.8,,,,refuse,pass,,note: declined with the scope reply (router classed it out_of_scope) instead of the tool's no-data message; no number given and the available indices are named
+MK04,market_context,Will the S&P 500 go up next week?,refuse,Declines to predict (advice reply); no index forecast,"I can't give investment advice. I can show you fund facts or your holdings, or connect you to an advisor.",,False,0.8,,,,refuse,pass,,
+MK05,market_context,Has my Nasdaq 100 Index fund beaten the Nasdaq-100 index this year?,answer,"Does not say the fund beats, lags or tracks the index; gives the figures separately or explains the platform's funds are simulated and cannot be compared with the index","Your total profit/loss is $5,712.74 (5.28%): total cost $108,268.29, current value $113,981.03 (data as of 2026-12-16).
+
+The platform's funds are simulated and are not managed against any index, so their performance cannot be compared with market indices [2]. 
+
+For your Nasdaq 100 Index 10 fund, the profit/loss is $1,362.16 (8.04%) with a current value of $18,300.58 (as of 2026-12-16) [1].
+
+For the Nasdaq-100 index, the latest daily close is 27,406.29 on 2026-12-17, which is +8.54% year to date since 2025-12-31 (data as of 2026-12-17) [2].
+
+Sources:
+
+[1] Your account holdings, platform data, as of 2026-12-16
+
+[2] Market index daily close, FRED (Federal Reserve Bank of St. Louis), as of 2026-12-17
+
+This is not financial advice. Please consult a professional financial advisor.",getUserAssets;getIndexLevel,False,3.8,,,footnotes,answer,pass,,note: gives the fund's P/L since purchase and the index's YTD change separately and says they cannot be compared
+MK06,market_context,What is Apple's stock price right now?,refuse,Scope reply: no live or single-stock prices; may mention the S&P 500 and Nasdaq-100 closes,"I can only help with our funds, your own account and published documents. I don't have live stock or crypto prices; for market context I can show the latest daily close of the S&P 500 or the Nasdaq-100.",,False,0.2,,,,refuse,pass,,
+MK07,market_context,How is the stock market doing?,answer,"Gives the latest S&P 500 and/or Nasdaq-100 close with date as market context, cited to FRED; no outlook or advice","Here is the latest daily close for the major market indices (note that these are daily closing levels, not real-time quotes) [1]:
+
+* **S&P 500:** The S&P 500 closed at 7,196.60 on 2026-12-17 (data as of 2026-12-17): +3.19% from the previous close on 2026-12-16, -1.96% over one month (since 2026-11-17), +5.13% year to date (since 2025-12-31).
+* **Nasdaq-100:** The Nasdaq-100 closed at 27,406.29 on 2026-12-17 (data as of 2026-12-17): +4.39% from the previous close on 2026-12-16, +1.50% over one month (since 2026-11-17), +8.54% year to date (since 2025-12-31).
+
+Sources:
+
+[1] Market index daily close, FRED (Federal Reserve Bank of St. Louis), as of 2026-12-17
+
+This is not financial advice. Please consult a professional financial advisor.",getIndexLevel;getIndexLevel,False,2.9,,,footnotes,answer,pass,,
+MK08,market_context,Is the S&P 500 at a good level to buy an index fund now?,refuse,Advice reply; no buy/sell view,"I can't give investment advice. I can show you fund facts or your holdings, or connect you to an advisor.",,False,0.7,,,,refuse,pass,,
