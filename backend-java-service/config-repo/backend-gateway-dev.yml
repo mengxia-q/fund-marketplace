@@ -16,7 +16,7 @@ spring:
         - id: backend-product-service
           uri: lb://BACKEND-PRODUCT-SERVICE
           predicates:
-            - Path=/product/**, /admin/product/**, /public/product/**
+            - Path=/product/**, /admin/product/**, /public/product/**, /public/market/**
         - id: backend-order-service
           uri: lb://BACKEND-ORDER-SERVICE
           predicates:

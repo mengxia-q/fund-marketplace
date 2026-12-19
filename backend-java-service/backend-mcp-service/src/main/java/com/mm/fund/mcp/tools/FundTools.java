@@ -3,6 +3,7 @@ package com.mm.fund.mcp.tools;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mm.fund.mcp.client.AssetClient;
 import com.mm.fund.mcp.client.ProductClient;
+import feign.FeignException;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.stereotype.Component;
 
@@ -49,6 +50,23 @@ public class FundTools {
             return objectMapper.writeValueAsString(result);
         } catch (Exception e) {
             return "Error fetching fund detail: " + e.getMessage();
+        }
+    }
+
+    @Tool(description = "Latest daily close of a US stock market index and its change over the previous day, "
+            + "one month and year to date, from FRED (Federal Reserve Bank of St. Louis). Supported: SP500 "
+            + "(S&P 500) and NASDAQ100 (Nasdaq-100); any other index has no data. Daily closes, not real-time "
+            + "quotes. Market context only: the platform's funds are simulated and do not track these indices.")
+    public String getIndexLevel(
+            @com.fasterxml.jackson.annotation.JsonProperty(value = "indexCode", required = true) String indexCode) {
+        try {
+            Object result = productClient.getIndexSummary(indexCode);
+            return objectMapper.writeValueAsString(result);
+        } catch (FeignException.NotFound e) {
+            // The product service explains which indices exist; pass that on so the answer can say so.
+            return e.contentUTF8();
+        } catch (Exception e) {
+            return "Error fetching index data: " + e.getMessage();
         }
     }
 }

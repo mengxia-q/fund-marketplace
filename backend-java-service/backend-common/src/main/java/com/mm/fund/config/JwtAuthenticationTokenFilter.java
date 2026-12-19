@@ -36,6 +36,7 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter {
             "/admin/user/refresh",
             "/public/user/**",
             "/public/product/**",
+            "/public/market/**",
             "/api/tasks/**", // Allow Task Service endpoints
             "/actuator/**" // Allow health check endpoints
     );

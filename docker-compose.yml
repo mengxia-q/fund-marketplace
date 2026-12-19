@@ -205,7 +205,9 @@ services:
     container_name: backend-product-service
     ports:
       - "8085:8085"
-    environment: *java-env
+    environment:
+      <<: *java-env
+      FRED_API_KEY: ${FRED_API_KEY:-}     # optional: index closes for market context
 
   backend-order-service:
     <<: *java-service

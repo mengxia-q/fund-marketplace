@@ -9,3 +9,9 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.MySQLDialect
+# Daily index closes from FRED, shown as market context (see MarketIndexService).
+# Without an API key nothing is fetched and the indices show as "no data".
+market-index:
+  refresh-on-startup: true
+  fred:
+    api-key: ${FRED_API_KEY:}
