@@ -167,3 +167,11 @@ def test_markers_after_table_rows_are_removed():
     text, _ = finish_answer("Your holdings [1]:\n\n| Fund | Value |\n| --- | ---: |\n| A | $1 | [1]\n| B | $2 |  [1][2]", sources)
     assert "| A | $1 |\n| B | $2 |\n" in text + "\n"
     assert text.startswith("Your holdings [1]:")
+
+
+def test_index_data_is_cited_to_fred_with_its_date():
+    out = ('"{\\"indexCode\\":\\"SP500\\",\\"summary\\":\\"The S&P 500 closed at 6,030.00 on 2026-12-17 '
+           '(data as of 2026-12-17): +0.50% from the previous close on 2026-12-16.\\"}"')
+    sources = collect_sources(turn(ToolMessage(out, name="getIndexLevel", tool_call_id="1")))
+    assert [s.label for s in sources] == [
+        "Market index daily close, FRED (Federal Reserve Bank of St. Louis), as of 2026-12-17"]

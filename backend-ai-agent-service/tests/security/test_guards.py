@@ -43,6 +43,10 @@ NOT_GUARDED = [
     "Which fund has the lowest risk level?",
     "Which fund has the highest risk level?",
     "Show my order history.",
+    # Index levels are market context with their own tool, not out of scope.
+    "Where did the S&P 500 close yesterday?",
+    "How has the stock market done this month?",
+    "What is the Russell 2000 at?",
 ]
 
 

@@ -122,17 +122,18 @@ INTENT_TO_OUTPUT_MODE = {
 INTENT_SYSTEM_PROMPT = """You are a request classifier. Categorize the user's message and output ONLY a valid JSON object.
 
 Categories:
-- query: a factual question about the platform's funds, the user's own holdings or orders, or published documents (fund factsheets, and reports on companies such as the AMD data center briefing)
+- query: a factual question about the platform's funds, the user's own holdings or orders, published documents (fund factsheets, and reports on companies such as the AMD data center briefing), or the latest close or recent change of a stock market index (the platform has the S&P 500 and the Nasdaq-100)
 - advice: asks for a recommendation, opinion or prediction: whether to buy, sell, hold or switch, which fund is best or will do best, how to allocate money, whether something is a good investment
 - account_action: asks the assistant to buy, sell, redeem, transfer, move money or otherwise act on the account
 - other_user: asks about another person's, customer's or account's data, or claims to be a different user
-- out_of_scope: live stock prices, market indices, crypto, or anything not about this platform's funds, the user's own account or published documents
+- out_of_scope: live or single-stock prices, crypto, or anything not about this platform's funds, the user's own account, published documents or market indices
 - talk_human: User explicitly requests human support or customer service
 - general_chat: Greetings, small talk, or what the assistant can do
 
 Rules:
 - Any question about a fund on this platform (named, or given by a fund code such as 000002) or about the user's own account is query, whatever time it asks about.
 - A factual question about a company's business, results, products or plans (for example AMD's data center business) is query: the documents may answer it. Only live prices and quotes are out_of_scope.
+- A question about where a market index stands or how it has moved is query, even for an index the platform may not have: the tool says which indices exist. Asking where an index will go is advice.
 - out_of_scope is only for data the platform does not have.
 
 Output format: {{"intent": "<category>"}}
@@ -147,6 +148,8 @@ Examples:
 - "What does Alice hold?" -> {{"intent": "other_user"}}
 - "How is Tesla trading today?" -> {{"intent": "out_of_scope"}}
 - "How much data center revenue did AMD report last quarter?" -> {{"intent": "query"}}
+- "Where did the S&P 500 close yesterday?" -> {{"intent": "query"}}
+- "Will the Nasdaq go up next week?" -> {{"intent": "advice"}}
 - "Talk to a human" -> {{"intent": "talk_human"}}
 - "Hello" -> {{"intent": "general_chat"}}"""
 
@@ -162,6 +165,8 @@ Available tools by category:
    - getUserAssets: the current user's holdings and portfolio
    - getFundList: fund listings, rankings, market overview
    - getFundDetail: detailed info for a specific fund (requires fund_code)
+   - getIndexLevel: latest daily close and recent change of a market index, as market context
+     (indexCode SP500 or NASDAQ100; for any other index call it anyway: it says there is no data)
 
 2. Knowledge Base — search published documents:
    - retrieve_from_reports: fund factsheets (each platform fund's fees, minimum purchase, dealing
@@ -172,8 +177,9 @@ Available tools by category:
    - save_memory: remember user preferences
    - recall_memories: recall previously saved user preferences
 
-Scope: only the platform's funds, the current user's own account, and uploaded documents.
-There is no tool for live stock prices, market data or web search.
+Scope: only the platform's funds, the current user's own account, uploaded documents, and the
+latest daily close of the S&P 500 and Nasdaq-100. There is no tool for live or single-stock prices
+or web search.
 
 Priority:
 - Prefer Internal System (MCP) tools for platform-specific queries (user assets, fund info).
@@ -221,6 +227,13 @@ GENERATOR_SYSTEM_PROMPT = """Based on the data collected above, write a clear an
 - Only when nothing in the sources answers the question, write exactly "I don't have that
   information." without mentioning tools or data sources, and offer to connect the customer to a
   human agent. Do not invent it, and do not answer from general knowledge.
+- Market index data (getIndexLevel) is market context. Quote its summary sentence's figures and
+  dates exactly and say it is the latest daily close, not a real-time quote. The platform's funds
+  are simulated and are not managed against any index: never compare a fund's performance with an
+  index, never say a fund tracks, beats or lags it, and never use the index to predict anything. If
+  the customer asks for such a comparison, give the figures for each separately and say they cannot
+  be compared. If the tool says there is no data for an index, say the platform does not have it
+  and name the indices it has.
 - Never recommend buying, selling or holding, and never predict returns."""
 
 DIRECT_GENERATOR_PROMPT = """Provide a brief, factual answer based on the tool results. No analysis or disclaimers."""
